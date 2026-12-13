@@ -44,6 +44,8 @@ static aFile dsrLogFile;
 #include "ds_remote_touch.h"
 
 #define DSR_TWICE_FRAMES   120
+#define DSR_MENU_LINES     100 // The game is paused so there is more time than usual.
+#define DSR_MENU_DELAY     30  // Frames. So pressing HOME twice by accident doesn't leave the game.
 
 enum { DSR_EXIT_NONE, DSR_EXIT_HOME, DSR_EXIT_POWER };
 
@@ -54,6 +56,7 @@ typedef struct {
 
 static DsrButton dsrHome, dsrPower;
 static u8 dsrExit = DSR_EXIT_NONE;
+static bool dsrMenuWanted = false;
 
 static inline void rebootConsole(void);
 
@@ -247,13 +250,7 @@ static bool dsrPressedTwice(DsrButton* button, const u32 count) {
 	return twice;
 }
 
-static void dsrCheckHomePower(void) {
-	if (dsrPressedTwice(&dsrHome, dsrHeader->shared->home)) dsrExit = DSR_EXIT_HOME;
-	if (dsrPressedTwice(&dsrPower, dsrHeader->shared->power)) dsrExit = DSR_EXIT_POWER;
-
-	// Wait until the game has finished saving and nobody is using the power management chip.
-	if (dsrExit == DSR_EXIT_NONE || saveTimer != 0 || (REG_SPICNT & (SPI_BUSY | BIT(11))) || !dsrCanUseSd()) return;
-
+static void dsrLeaveGame(void) {
 	REG_MASTER_VOLUME = 0;
 	enterCriticalSection();
 	if (dsrExit == DSR_EXIT_POWER) {
@@ -264,6 +261,67 @@ static void dsrCheckHomePower(void) {
 		rebootConsole();
 	}
 	while (1);
+}
+
+// Nobody answers the HOME Menu dialog of the 3DS while it's open because it also stops us. So HOME opens the in-game menu.
+// Without that menu it must be pressed twice.
+static bool dsrMenuRequested(void) {
+	if (wifiIrq) dsrMenuWanted = false; // Like the hotkey. The game is talking to another DS.
+	return dsrMenuWanted && saveTimer == 0;
+}
+
+static void dsrCheckHomePower(void) {
+	if (!(valueBits & igmAccessible)) {
+		if (dsrPressedTwice(&dsrHome, dsrHeader->shared->home)) dsrExit = DSR_EXIT_HOME;
+	} else if (dsrHome.count != dsrHeader->shared->home) {
+		dsrHome.count = dsrHeader->shared->home;
+		dsrMenuWanted = true;
+	}
+	if (dsrPressedTwice(&dsrPower, dsrHeader->shared->power)) dsrExit = DSR_EXIT_POWER;
+
+	// Wait until the game has finished saving and nobody is using the power management chip.
+	if (dsrExit == DSR_EXIT_NONE || saveTimer != 0 || (REG_SPICNT & (SPI_BUSY | BIT(11))) || !dsrCanUseSd()) return;
+
+	dsrLeaveGame();
+}
+
+// For example after the HOME Menu dialog of the 3DS. It stops everything here, including us.
+static void dsrCheckLost(void) {
+	if (dsrHeader->shared->connected) return;
+	dsrLostFailures = dsrHeader->shared->failures;
+	dsrState = DSR_CONNECTING;
+}
+
+// Called by the in-game menu once per frame because there are no interrupts. first: The menu was just opened.
+// Returns the pressed buttons like dsrPressed().
+u32 dsrMenuFrame(const bool first) {
+	static u8 frames;
+	if (first) {
+		frames = 0;
+		dsrMenuWanted = false;
+	}
+	if (frames < DSR_MENU_DELAY) frames++;
+
+	dsrFrame++;
+	if (saveTimer > 0 && ++saveTimer == 60) saveTimer = 0;
+	if (dsrState == DSR_CONNECTING) {
+		dsrConnect();
+	} else if (dsrState == DSR_RUNNING) {
+		dsrRun(DSR_MENU_LINES);
+		dsrCheckLost();
+	}
+	if (dsrState != DSR_RUNNING) return 0;
+
+	const DsrShared* shared = dsrHeader->shared;
+	if (shared->home != dsrHome.count) {
+		dsrHome.count = shared->home;
+		if (frames >= DSR_MENU_DELAY) dsrExit = DSR_EXIT_HOME;
+	}
+	if (dsrPressedTwice(&dsrPower, shared->power)) dsrExit = DSR_EXIT_POWER;
+	// The menu already made sure that nobody else uses the SD card.
+	if (dsrExit != DSR_EXIT_NONE && saveTimer == 0) dsrLeaveGame();
+
+	return shared->pressed & 0xFFF;
 }
 
 static void dsrVBlank(void) {
@@ -293,11 +351,7 @@ static void dsrVBlank(void) {
 			dsrVBlankRuns++;
 		}
 		dsrCheckHomePower();
-		// For example after the HOME Menu dialog of the 3DS. It stops everything here, including us.
-		if (!dsrHeader->shared->connected) {
-			dsrLostFailures = dsrHeader->shared->failures;
-			dsrState = DSR_CONNECTING;
-		}
+		dsrCheckLost();
 	}
 
 	// After connecting and after about 20 and 45 seconds of playing.

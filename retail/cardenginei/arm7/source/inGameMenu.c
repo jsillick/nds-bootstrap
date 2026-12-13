@@ -40,6 +40,10 @@ extern void saveMainScreenSetting(void);
 extern void loadInGameMenu(void);
 extern void unloadInGameMenu(void);
 
+#ifndef TWLSDK
+extern u32 dsrMenuFrame(const bool first); // ds_remote_host.h
+#endif
+
 extern u16 biosRead16(u32 addr);
 
 void biosRead(void* dst, const void* src, u32 len)
@@ -78,9 +82,17 @@ void inGameMenu(void) {
 
 	if (sharedAddr[4] == 0x554E454D) {
 		bool exitMenu = false;
+		#ifndef TWLSDK
+		bool first = true;
+		#endif
 		while (!exitMenu) {
-			sharedAddr[5] = ~REG_KEYINPUT & 0x3FF;
-			sharedAddr[5] |= ((~REG_EXTKEYINPUT & 0x3) << 10) | ((~REG_EXTKEYINPUT & 0xC0) << 6);
+			u32 keys = ~REG_KEYINPUT & 0x3FF;
+			keys |= ((~REG_EXTKEYINPUT & 0x3) << 10) | ((~REG_EXTKEYINPUT & 0xC0) << 6);
+			#ifndef TWLSDK
+			keys |= dsrMenuFrame(first);
+			first = false;
+			#endif
+			sharedAddr[5] = keys; // The ARM9 may read it at any time so only write it once.
 			if ((REG_EXTKEYINPUT & BIT(7)) && (valueBits & sleepMode) && (consoleModel < 2)) {
 				// Save current power state.
 				int power = readPowerManagement(PM_CONTROL_REG);

@@ -99,7 +99,10 @@ __attribute__((target("arm"), noinline, used)) static u16* dsrWlRequest(u16* msg
 	return msg;
 }
 
+static void dsrWlFixAgain(void);
+
 static void dsrWlVBlank(void) {
+	dsrWlFixAgain();
 	u16* msg = dsrWlPending;
 	if (msg != NULL && (s32)(dsrFrame - dsrWlDueFrame) >= 0) {
 		dsrWlPending = NULL;
@@ -138,6 +141,13 @@ static bool dsrWlPatchAt(u32* p) {
 	dsrWl.entry = (u32)entry;
 	dsrWl.patches++;
 	return true;
+}
+
+// After a soft reset the original code is back. Nobody waits for our answer anymore.
+static void dsrWlFixAgain(void) {
+	u32* entry = (u32*)dsrWl.entry;
+	if (entry == NULL || entry[0] == 0xE59FC000) return;
+	if (dsrWlPatchAt(entry + 10) || dsrWlPatchAt(entry + 11)) dsrWlPending = NULL;
 }
 
 static bool dsrWlScan(u32 start, const u32 end) {
