@@ -173,7 +173,7 @@ static aFile screenshotFile;
 static aFile pageFile;
 static aFile manualFile;
 
-static int saveTimer = 0;
+int saveTimer = 0;
 
 static int languageTimer = 0;
 static int swapTimer = 0;
@@ -1107,10 +1107,8 @@ void saveMainScreenSettingIgm(void) {
 
 // The ARM9 only looks for 'IGML' at the end of line 191. With a fast SD card it could miss it and wait forever.
 static void waitForArm9(void) {
-#ifndef TWLSDK // No space.
 	while (REG_VCOUNT != 191) swiDelay(100);
 	while (REG_VCOUNT != 230) swiDelay(100);
-#endif
 }
 
 void loadInGameMenu(void) {

@@ -40,7 +40,10 @@ extern void saveMainScreenSetting(void);
 extern void loadInGameMenu(void);
 extern void unloadInGameMenu(void);
 
-#ifndef TWLSDK
+#ifdef TWLSDK
+#include "ds_remote.h"
+DsrMenu remoteMenu = {0}; // Filled by the bootloader if DSREMOTE.BIN exists
+#else
 extern u32 dsrMenuFrame(const bool first); // ds_remote_host.h
 extern u32 dsrMenuStatus(u32* ip);
 #endif
@@ -83,16 +86,16 @@ void inGameMenu(void) {
 
 	if (sharedAddr[4] == 0x554E454D) {
 		bool exitMenu = false;
-		#ifndef TWLSDK
-		bool first = true;
-		#endif
+		u32 first = 1;
 		while (!exitMenu) {
 			u32 keys = ~REG_KEYINPUT & 0x3FF;
 			keys |= ((~REG_EXTKEYINPUT & 0x3) << 10) | ((~REG_EXTKEYINPUT & 0xC0) << 6);
-			#ifndef TWLSDK
+			#ifdef TWLSDK
+			if (remoteMenu.frame) keys |= remoteMenu.frame(first);
+			#else
 			keys |= dsrMenuFrame(first);
-			first = false;
 			#endif
+			first = 0;
 			sharedAddr[5] = keys; // The ARM9 may read it at any time so only write it once.
 			if ((REG_EXTKEYINPUT & BIT(7)) && (valueBits & sleepMode) && (consoleModel < 2)) {
 				// Save current power state.
@@ -128,14 +131,16 @@ void inGameMenu(void) {
 
 				RTCtime dstime;
 				rtcGetTimeAndDate((uint8 *)&dstime);
-				u32 remoteIp = 0;
-				u32 remoteStatus = 0;
-				#ifndef TWLSDK
-				remoteStatus = dsrMenuStatus(&remoteIp);
-				#endif
-				// Bits 8-23: Half of the remote input address each, bits 24-27 of the second one: Status
+				// Remote input: See DsrMenu in ds_remote.h
+				#ifdef TWLSDK
+				sharedAddr[7] = dstime.hours | remoteMenu.status[0];
+				sharedAddr[8] = dstime.minutes | remoteMenu.status[1];
+				#else
+				u32 remoteIp;
+				const u32 remoteStatus = dsrMenuStatus(&remoteIp);
 				sharedAddr[7] = dstime.hours | (remoteIp & 0xFFFF) << 8;
 				sharedAddr[8] = dstime.minutes | (remoteIp >> 16) << 8 | remoteStatus << 24;
+				#endif
 				sharedAddr[7] += 0x10000000; // Set time receive flag
 			}
 

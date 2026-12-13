@@ -323,7 +323,7 @@ u32 dsrMenuStatus(u32* ip) {
 	if (dsrState == DSR_OFF && dsrError == 4) return 3;
 	if (dsrState != DSR_RUNNING) return 0;
 	const DsrShared* shared = dsrHeader->shared;
-	for (int i = 0; i < 4; i++) *ip |= shared->ip[i] << (i * 8);
+	for (int i = 0; i < 4; i++) *ip |= (u32)shared->ip[i] << (i * 8);
 	return 2;
 }
 

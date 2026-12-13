@@ -364,6 +364,10 @@ patches:
 .word   0
 #endif
 .word reset
+#ifdef TWLSDK
+.word remoteMenu
+.word saveTimer
+#endif
 .pool
 @---------------------------------------------------------------------------------
 

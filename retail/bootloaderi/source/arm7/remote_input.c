@@ -70,7 +70,10 @@ void loadRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const boo
 		.sdk5   = sdk5,
 		.arm9   = ndsHeader->arm9destination,
 		.vblank = (void*)ce7->intr_vblank_orig_return,
-		.keys   = (KeysFunc)*literal
+		.keys   = (KeysFunc)*literal,
+		.valueBits = &ce7->valueBits,
+		.saveTimer = ce7->patches->saveTimer,
+		.menu      = (DsrMenu*)ce7->patches->remoteMenu
 	};
 	core->hostInit(&config);
 

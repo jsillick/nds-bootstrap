@@ -98,7 +98,18 @@ typedef struct
 
 #define DSR_RUN(frames, lines)  (((frames) + 1u)<<16 | (lines))
 
-#define DSR_HOST_MAGIC    (0x31485344u) // "DSH1"
+#define DSR_HOST_MAGIC    (0x32485344u) // "DSH2"
+
+// Between the in-game menu of the host and the core.
+typedef struct
+{
+	// Set by hostInit(). Called once per frame while the menu is open, first: for the first time. Returns the pressed
+	// buttons like DsrShared.pressed. NULL: No remote input.
+	uint32_t (*frame)(uint32_t first);
+	// Added to the time for the status line. Bits 8-23: Half of the IP address each, bits 24-27 of the second one:
+	// 0: nothing, 1: connecting, 2: connected, 3: gave up.
+	uint32_t status[2];
+} DsrMenu;
 
 typedef struct
 {
@@ -107,6 +118,9 @@ typedef struct
 	const void *arm9;                           // The game's ARM9 code in RAM.
 	void (*vblank)(void);                       // The original functions. Our own ones call them.
 	void (*keys)(uint16_t *extKeys, uint16_t value);
+	const volatile uint32_t *valueBits;         // Settings of nds-bootstrap.
+	volatile uint32_t *saveTimer;               // Not 0: The game has just saved.
+	DsrMenu *menu;
 
 	// Set by hostInit(). To be called instead of the original functions.
 	void (*newVblank)(void);

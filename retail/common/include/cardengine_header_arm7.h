@@ -61,6 +61,8 @@ typedef struct cardengineArm7Patches {
     u32* j_twlGetPitchTable;
     u32* j_twlGetPitchTableThumb;
 	u32* reset;
+	u32* remoteMenu; // This and the next one only exist in the TWLSDK versions
+	u32* saveTimer;
 } cardengineArm7Patches;
 
 //
