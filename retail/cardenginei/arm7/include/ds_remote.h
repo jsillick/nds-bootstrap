@@ -95,6 +95,21 @@ typedef struct
 
 #define DSR_RUN(frames, lines)  (((frames) + 1u)<<16 | (lines))
 
+#define DSR_HOST_MAGIC    (0x31485344u) // "DSH1"
+
+typedef struct
+{
+	// Set by the caller.
+	uint32_t sdk5;
+	const void *arm9;                           // The game's ARM9 code in RAM.
+	void (*vblank)(void);                       // The original functions. Our own ones call them.
+	void (*keys)(uint16_t *extKeys, uint16_t value);
+
+	// Set by hostInit(). To be called instead of the original functions.
+	void (*newVblank)(void);
+	void (*newKeys)(uint16_t *extKeys, uint16_t value);
+} DsrHostConfig;
+
 // At the start of the binary. The host copies it to its address and clears the memory behind it up to endAddr.
 typedef struct
 {
@@ -105,4 +120,11 @@ typedef struct
 	// DSR_RUN() and tell how many frames have passed since the last call (0 is fine).
 	void (*run)(uint32_t lines);
 	DsrShared *shared;
+
+	// Optional, for hosts without space for their own code (nds-bootstrap in DSi mode). Everything run() needs is done
+	// by the core then. Older cores don't have DSR_HOST_MAGIC here.
+	uint32_t hostMagic;
+	void (*hostInit)(DsrHostConfig *config); // Call it before the game starts. firmware must already be set.
+	const void *hostStatus;                  // For debugging. See tools/read_ram_dump.py.
+	uint32_t hostStatusSize;
 } DsrHeader;

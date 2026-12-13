@@ -2395,7 +2395,7 @@ int arm7_main(void) {
 			ltdModuleParams,
 			1,
 			usesCloneboot,
-			buttonsRemapped() || (consoleModel >= 2 && !dsiModeConfirmed), // Remote input needs the key patches
+			buttonsRemapped() || consoleModel >= 2, // Remote input needs the key patches
 			ROMinRAM,
 			saveFileCluster,
 			saveSize
@@ -2449,6 +2449,11 @@ int arm7_main(void) {
 		} else {
 			// dbg_printf("Card hook 7 failed");
 			errorOutput();
+		}
+
+		if (consoleModel >= 2 && useSdk5ce7 && !isDSiWare && !gameOnFlashcard && romTid[0] != 'U') {
+			extern void loadRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bool sdk5, const bool bootstrapOnFlashcard);
+			loadRemoteInput((cardengineArm7*)ce7Location, ndsHeader, true, bootstrapOnFlashcard);
 		}
 
 		hookNdsRetailArm9(
