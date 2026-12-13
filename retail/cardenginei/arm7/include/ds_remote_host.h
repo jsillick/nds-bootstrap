@@ -315,6 +315,18 @@ static void dsrCheckLost(void) {
 	dsrState = DSR_CONNECTING;
 }
 
+// For the in-game menu. 0: Show nothing because DSREMOTE.BIN is missing or not loaded yet, 1: connecting, 2: connected,
+// 3: gave up. ip: First number in the lowest byte, 0 if not connected.
+u32 dsrMenuStatus(u32* ip) {
+	*ip = 0;
+	if (dsrState == DSR_CONNECTING) return 1;
+	if (dsrState == DSR_OFF && dsrError == 4) return 3;
+	if (dsrState != DSR_RUNNING) return 0;
+	const DsrShared* shared = dsrHeader->shared;
+	for (int i = 0; i < 4; i++) *ip |= shared->ip[i] << (i * 8);
+	return 2;
+}
+
 // Called by the in-game menu once per frame because there are no interrupts. first: The menu was just opened.
 // Returns the pressed buttons like dsrPressed().
 u32 dsrMenuFrame(const bool first) {

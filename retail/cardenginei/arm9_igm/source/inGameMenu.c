@@ -217,6 +217,31 @@ static void printBattery(void) {
 }
 #endif
 
+#ifndef B4DS
+// Remote input. The ARM7 sets the status to 0 without DSREMOTE.BIN. Call this after printTime().
+static void printRemote(void) {
+	const u32 high = sharedAddr[8];
+	const u32 ip = (sharedAddr[7] >> 8 & 0xFFFF) | (high >> 8 & 0xFFFF) << 16;
+	const u32 status = high >> 24 & 0xF;
+	const int y = 0x18 - 5;
+	if (status == 0) return;
+
+	print(1, y, (const unsigned char *)"Remote:", FONT_LIGHT_GRAY, false);
+	if (status != 2) {
+		print(9, y, (const unsigned char *)(status == 1 ? "connecting" : "not connected"), FONT_LIGHT_GRAY, false);
+		return;
+	}
+	int x = 9;
+	for (int i = 0; i < 4; i++) {
+		const u32 val = ip >> (i * 8) & 0xFF;
+		const int digits = (val >= 100) ? 3 : (val >= 10) ? 2 : 1;
+		printDec(x, y, val, digits, FONT_LIGHT_BLUE, false);
+		x += digits;
+		if (i < 3) printChar(x++, y, '.', FONT_LIGHT_BLUE, false);
+	}
+}
+#endif
+
 static void waitKeys(u16 keys) {
 	// Prevent key repeat for 10 frames
 	for(int i = 0; i < 10 && (KEYS & keys); i++) {
@@ -226,12 +251,12 @@ static void waitKeys(u16 keys) {
 
 	u32 status = sharedAddr[6]; // Battery, brightness, volume
 	u8 hours = (u8)sharedAddr[7];
-	u8 minutes = (u8)sharedAddr[8];
+	u32 minutes = sharedAddr[8]; // And the status of remote input
 
 	do {
 		while (REG_VCOUNT != 191) mySwiDelay(100);
 		while (REG_VCOUNT == 191) mySwiDelay(100);
-	} while(!(KEYS & keys) && sharedAddr[6] == status && (u8)sharedAddr[7] == hours && (u8)sharedAddr[8] == minutes);
+	} while(!(KEYS & keys) && sharedAddr[6] == status && (u8)sharedAddr[7] == hours && sharedAddr[8] == minutes);
 }
 
 void clearScreen(bool main) {
@@ -955,6 +980,7 @@ u32 inGameMenu(s32 *mainScreen, u32 consoleModel, s32 *exceptionRegisters) {
 		printTime();
 #ifndef B4DS
 		printBattery();
+		printRemote();
 #endif
 
 		if(exception)

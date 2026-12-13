@@ -42,6 +42,7 @@ extern void unloadInGameMenu(void);
 
 #ifndef TWLSDK
 extern u32 dsrMenuFrame(const bool first); // ds_remote_host.h
+extern u32 dsrMenuStatus(u32* ip);
 #endif
 
 extern u16 biosRead16(u32 addr);
@@ -127,8 +128,14 @@ void inGameMenu(void) {
 
 				RTCtime dstime;
 				rtcGetTimeAndDate((uint8 *)&dstime);
-				sharedAddr[7] = dstime.hours;
-				sharedAddr[8] = dstime.minutes;
+				u32 remoteIp = 0;
+				u32 remoteStatus = 0;
+				#ifndef TWLSDK
+				remoteStatus = dsrMenuStatus(&remoteIp);
+				#endif
+				// Bits 8-23: Half of the remote input address each, bits 24-27 of the second one: Status
+				sharedAddr[7] = dstime.hours | (remoteIp & 0xFFFF) << 8;
+				sharedAddr[8] = dstime.minutes | (remoteIp >> 16) << 8 | remoteStatus << 24;
 				sharedAddr[7] += 0x10000000; // Set time receive flag
 			}
 
