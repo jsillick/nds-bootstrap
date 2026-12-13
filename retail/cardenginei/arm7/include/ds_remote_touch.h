@@ -13,6 +13,7 @@ static struct {
 	u32 calib[3];
 } dsrTp;
 
+static bool dsrTpOld = false; // maxDiff isn't a pointer.
 static u32 dsrTpOriginal[5]; // The replaced instructions and a jump behind them.
 
 static u32 dsrTouched(void); // 0-11: X, 12-23: Y, 24: touched. Both axes are 0-0xFFF.
@@ -53,17 +54,21 @@ __attribute__((target("arm"), noinline, used)) static void dsrTpSample(u32* data
 	const u8* calib = (u8*)((valueBits & isSdk5) ? 0x02FFFC80 : 0x027FFC80) + 0x58;
 	for (int i = 0; i < 3; i++) dsrTp.calib[i] = ((u32*)calib)[i];
 	*data = (*data & 0xF8000000) | dsrTpConvert(touch, calib);
-	*maxDiff = 0;
+	if (!dsrTpOld) *maxDiff = 0;
 	dsrTp.remoteCalls++;
 	dsrTp.lastTouch = touch;
 	dsrTp.lastData = *data;
 }
 
 static bool dsrTpPatchAt(u32* p) {
-	if ((p[0] & 0xFFFFF000) != 0xE92D4000 || (p[8] >> 24) != 0xEB || p[12] != 0xE3A00A01 || p[13] != 0xE2600000) return false;
-	const bool sdk4 = p[7] == 0x42666000 && p[9] == 0xE1B04000; // rsbmi r6, r6, #0; movs r4, r0
-	const bool sdk5 = p[7] == 0x42699000 && p[9] == 0xE1B07000; // rsbmi r9, r9, #0; movs r7, r0
-	if (!sdk4 && !sdk5) return false;
+	if ((p[0] & 0xFFFFF000) != 0xE92D4000) return false;
+	const bool newer = (p[8] >> 24) == 0xEB && p[12] == 0xE3A00A01 && p[13] == 0xE2600000;
+	const bool sdk4 = newer && p[7] == 0x42666000 && p[9] == 0xE1B04000; // rsbmi r6, r6, #0; movs r4, r0
+	const bool sdk5 = newer && p[7] == 0x42699000 && p[9] == 0xE1B07000; // rsbmi r9, r9, #0; movs r7, r0
+	// Super Mario 64 DS: rsbmi r6, r6, #0; bl; movs r10, r0
+	const bool sdk2 = p[5] == 0x42666000 && (p[6] >> 24) == 0xEB && p[7] == 0xE1B0A000 && p[10] == 0xE3A00A01 && p[11] == 0xE2600000;
+	if (!sdk2 && !sdk4 && !sdk5) return false;
+	dsrTpOld = sdk2;
 
 	// In all known versions none of these instructions depends on its address.
 	for (int i = 0; i < 3; i++) dsrTpOriginal[i] = p[i];

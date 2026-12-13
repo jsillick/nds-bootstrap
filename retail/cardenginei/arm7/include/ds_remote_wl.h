@@ -161,6 +161,7 @@ static void dsrWlPatch(void) {
 #endif
 	if (dsrWlScan(0x037F8000, 0x0380F000)) return;
 	if (valueBits & isSdk5) dsrWlScan(0x02FE0000, 0x02FFB000); // Pokemon Black/White. It stays there.
+	else dsrWlScan(0x027C0000, 0x027D8000); // Super Mario 64 DS. Same here.
 }
 
 // In case the game has loaded the original code again. The function is at the start of the code.
