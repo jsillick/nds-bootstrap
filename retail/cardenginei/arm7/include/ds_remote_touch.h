@@ -2,7 +2,7 @@
 // The game's ARM7 code reads the touch screen with TP_ExecSampling(). We put our own function in front of it which
 // returns the position received over WiFi. The original one is used while there isn't any.
 
-typedef void (*DsrSampleFunc)(u32* data, s32 range, u16* maxDiff);
+typedef u32 (*DsrSampleFunc)(u32* data, s32 range, u16* maxDiff);
 
 static struct {
 	u32 entry;       // Address of the replaced function.
@@ -42,12 +42,11 @@ static u32 dsrTpConvert(const u32 touch, const u8* calib) {
 	     | BIT(24); // Touched. Bits 25-26: 0 = both axes are valid.
 }
 
-__attribute__((target("arm"), noinline, used)) static void dsrTpSample(u32* data, s32 range, u16* maxDiff) {
+__attribute__((target("arm"), noinline, used)) static u32 dsrTpSample(u32* data, s32 range, u16* maxDiff) {
 	dsrTp.calls++;
 	const u32 touch = dsrTouched();
 	if (!(touch & BIT(24))) {
-		((DsrSampleFunc)dsrTpOriginal)(data, range, maxDiff);
-		return;
+		return ((DsrSampleFunc)dsrTpOriginal)(data, range, maxDiff);
 	}
 
 	// User settings of the console.
@@ -58,6 +57,7 @@ __attribute__((target("arm"), noinline, used)) static void dsrTpSample(u32* data
 	dsrTp.remoteCalls++;
 	dsrTp.lastTouch = touch;
 	dsrTp.lastData = *data;
+	return 1; // Success. Only the version for the touch screen hardware of the DSi returns something.
 }
 
 static bool dsrTpPatchAt(u32* p) {
@@ -67,7 +67,9 @@ static bool dsrTpPatchAt(u32* p) {
 	const bool sdk5 = newer && p[7] == 0x42699000 && p[9] == 0xE1B07000; // rsbmi r9, r9, #0; movs r7, r0
 	// Super Mario 64 DS: rsbmi r6, r6, #0; bl; movs r10, r0
 	const bool sdk2 = p[5] == 0x42666000 && (p[6] >> 24) == 0xEB && p[7] == 0xE1B0A000 && p[10] == 0xE3A00A01 && p[11] == 0xE2600000;
-	if (!sdk2 && !sdk4 && !sdk5) return false;
+	// DSi mode with the touch screen hardware of the DSi: mov r3, #0; mov r0, #3; mov r1, #9; and r0, r0, #0xC0; cmp r0, #0x40
+	const bool twl = p[2] == 0xE3A03000 && p[6] == 0xE3A00003 && p[7] == 0xE3A01009 && p[15] == 0xE20000C0 && p[16] == 0xE3500040;
+	if (!sdk2 && !sdk4 && !sdk5 && !twl) return false;
 	dsrTpOld = sdk2;
 
 	// In all known versions none of these instructions depends on its address.
@@ -84,10 +86,15 @@ static bool dsrTpPatchAt(u32* p) {
 	return true;
 }
 
-static void dsrTpPatch(void) {
-	for (u32 addr = 0x037F8000; addr < 0x0380F000; addr += 4) {
-		if (dsrTpPatchAt((u32*)addr)) return;
+static bool dsrTpScan(u32 addr, const u32 end) {
+	for (; addr < end; addr += 4) {
+		if (dsrTpPatchAt((u32*)addr)) return true;
 	}
+	return false;
+}
+
+static void dsrTpPatch(void) {
+	dsrTpScan(0x037F8000, 0x0380F000);
 }
 
 // A soft reset of the game loads the original code again.
