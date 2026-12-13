@@ -135,7 +135,9 @@ void inGameMenu(void) {
 			while (REG_VCOUNT != 191) swiDelay(100);
 			while (REG_VCOUNT == 191) swiDelay(100);
 
-			switch (sharedAddr[4]) {
+			// Only read it once. The ARM9 may set it at any time and waits forever if we overwrite it without an answer.
+			const u32 command = sharedAddr[4];
+			switch (command) {
 				/* case 0x54495845: // EXIT
 					exitMenu = true;
 					break; */
@@ -234,10 +236,10 @@ void inGameMenu(void) {
 					break;
 			}
 
-			if (sharedAddr[4] == 0x54495845) { // EXIT
+			if (command == 0x54495845) { // EXIT
 				// returnToMenu = (sharedAddr[1]);
 				exitMenu = true;
-			} else if (!exitMenu) {
+			} else if (!exitMenu && command != 0x554E454D) {
 				sharedAddr[4] = 0x554E454D; // MENU
 			}
 		}

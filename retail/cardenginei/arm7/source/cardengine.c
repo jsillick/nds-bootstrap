@@ -1105,12 +1105,21 @@ void saveMainScreenSettingIgm(void) {
 	fileWrite((char*)sharedAddr, &patchOffsetCacheFile, 0x1FC, sizeof(u32));
 }
 
+// The ARM9 only looks for 'IGML' at the end of line 191. With a fast SD card it could miss it and wait forever.
+static void waitForArm9(void) {
+#ifndef TWLSDK // No space.
+	while (REG_VCOUNT != 191) swiDelay(100);
+	while (REG_VCOUNT != 230) swiDelay(100);
+#endif
+}
+
 void loadInGameMenu(void) {
 	const u32 igmLocation = INGAME_MENU_LOCATION;
 
 	sharedAddr[5] = 0x4C4D4749; // 'IGML'
 	fileWrite((char*)igmLocation, &pageFile, INGAME_MENU_BUFFER_SIZE, INGAME_MENU_BUFFER_SIZE);	// Backup part of game RAM to page file
 	fileRead((char*)igmLocation, &pageFile, 0, INGAME_MENU_BUFFER_SIZE);	// Read in-game menu
+	waitForArm9();
 	sharedAddr[5] = 0;
 }
 
@@ -1123,6 +1132,7 @@ void unloadInGameMenu(void) {
 	sharedAddr[5] = 0x4C4D4749; // 'IGML'
 	fileWrite((char*)igmLocation, &pageFile, 0, INGAME_MENU_BUFFER_SIZE);	// Store in-game menu
 	fileRead((char*)igmLocation, &pageFile, INGAME_MENU_BUFFER_SIZE, INGAME_MENU_BUFFER_SIZE);	// Restore part of game RAM from page file
+	waitForArm9();
 	sharedAddr[5] = 0;
 }
 
