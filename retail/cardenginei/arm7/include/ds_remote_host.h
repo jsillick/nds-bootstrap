@@ -4,8 +4,8 @@
 #include "ds_remote.h"
 
 // Extra RAM of the 3DS. dev_CACHE_ADRESS_SIZE is small enough for the ROM cache to end before this.
-#define DSR_CORE_ADDR      0x0DFCC000
-#define DSR_CORE_END       0x0E000000
+#define DSR_CORE_ADDR      REMOTE_INPUT_LOCATION
+#define DSR_CORE_END       (REMOTE_INPUT_LOCATION + REMOTE_INPUT_SIZE)
 #define DSR_FILE_MAGIC     0x46525344 // "DSRF"
 #define DSR_LOG_MAGIC      0x4C525344 // "DSRL"
 #define DSR_LOG_SIZE       2048
@@ -164,7 +164,13 @@ static void dsrWriteLog(void) {
 
 // Does the game or nds-bootstrap need our memory?
 static bool dsrMemoryUsed(void) {
-	if (consoleModel < 2 || (valueBits & ROMinRAM)) return true; // Only the 3DS has it.
+	if (consoleModel < 2) return true; // Only the 3DS has it.
+
+	// Small games are completely in RAM. The bootloader leaves our memory free, but better make sure.
+	for (u32 i = 0; i < romMapLines; i++) {
+		if (romMap[i][1] < DSR_CORE_END && romMap[i][2] > DSR_CORE_ADDR) return true;
+	}
+	if (valueBits & ROMinRAM) return false; // There is no ROM cache.
 
 	// The start address of each block of the ROM cache. Which table is used depends on the game.
 	for (int i = 0; i < 0x2000 / 4; i++) {

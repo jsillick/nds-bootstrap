@@ -880,7 +880,11 @@ bool romLocationAdjust(const tNDSHeader* ndsHeader, const bool laterSdk, const b
 	} else if (*romLocation == 0x0D000000-blockSize) {
 		*romLocation += blockSize;
 	}
-	if (*romLocation == (consoleModel > 0 ? 0x0E000000 : 0x0D000000)) {
+	u32 romLocationEnd = (consoleModel > 0 ? 0x0E000000 : 0x0D000000);
+	if (consoleModel >= 2 && !dsiModeConfirmed) {
+		romLocationEnd = REMOTE_INPUT_LOCATION;
+	}
+	if (*romLocation == romLocationEnd) {
 		*romLocation = sharedWramEnabled ? 0x036F8000 : 0x03700000;
 	}
 	return (*romLocation != romLocationOld);
@@ -911,6 +915,9 @@ static bool isROMLoadableInRAM(const tDSiHeader* dsiHeader, const tNDSHeader* nd
 		u32 romSizeLimit = (dsiModeConfirmed ? 0x00800000 : retail_CACHE_ADRESS_SIZE);
 		if (consoleModel > 0) {
 			romSizeLimit += 0x01000000;
+		}
+		if (consoleModel >= 2 && !dsiModeConfirmed) {
+			romSizeLimit -= REMOTE_INPUT_SIZE; // See romLocationAdjust()
 		}
 		const bool nandSave = (romTid[0] == 'U');
 		if (nandSave) {
