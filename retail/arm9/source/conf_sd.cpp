@@ -975,6 +975,10 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 		fread(&romTid, 1, 4, ndsFile);
 		fseek(ndsFile, 0x12, SEEK_SET);
 		fread(&unitCode, 1, 1, ndsFile);
+		if (unitCode != 3 && romTid[0] != 'K' && romTid[0] != 'H') {
+			// Remote input is only in the card engine for DS mode. DSi-only games, DSiWare and system titles keep the setting
+			conf->dsiMode = 0;
+		}
 		fseek(ndsFile, 0x1E, SEEK_SET);
 		fread(&romVersion, 1, 1, ndsFile);
 		fseek(ndsFile, 0x20, SEEK_SET);

@@ -2388,7 +2388,7 @@ int arm7_main(void) {
 			ltdModuleParams,
 			1,
 			usesCloneboot,
-			buttonsRemapped(),
+			buttonsRemapped() || (consoleModel >= 2 && !dsiModeConfirmed), // Remote input needs the key patches
 			ROMinRAM,
 			saveFileCluster,
 			saveSize

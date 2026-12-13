@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Interface between the WiFi core (its own binary at a fixed address) and whatever hosts it on the DS ARM7.
+#pragma once
+
+#include <stdint.h>
+
+#define DSR_MAGIC         (0x31525344u) // "DSR1"
+#define DSR_MAX_NETWORKS  (3u)
+
+// Values for DsrShared.error in addition to the ones of the WiFi code.
+#define DSR_ERR_NO_CONFIG (100u)
+
+typedef struct
+{
+	uint8_t ssid[32];
+	uint8_t pmk[32];
+	uint32_t ssidSize;         // 0 = not used.
+} DsrNetwork;
+
+#define DSR_TRACE_SIZE  (32u)
+#define DSR_MAX_TRIES   (6u)
+
+// Test only: What happened in each try to connect.
+typedef struct
+{
+	uint32_t variant;      // Bit 0: Small key command, bit 1: Protocol version 2 instead of 3.
+	uint32_t error;        // 0 while running or connected.
+	uint32_t step;
+	uint32_t rejected[2];  // First 2 commands the chip rejected. Error code<<16 | command.
+	uint32_t numRejected;
+	uint32_t keyMessages;  // Key exchange messages from the router.
+	uint32_t keyFrames;    // Duration of the key exchange.
+	uint32_t dataPackets;  // Received after it.
+	uint32_t dhcpState;    // 0: No offer, 1: Waiting for the confirmation, 2: Got an address.
+	uint32_t options;      // Firmware options before we change them.
+} DsrTry;
+
+typedef struct
+{
+	// Set by the host before the first call of run().
+	uint32_t random[16];
+	DsrNetwork networks[DSR_MAX_NETWORKS];
+
+	// Optional wifi_fw.bin. Without it the core restarts what is left in the RAM of the chip.
+	const uint8_t *firmware;
+	uint32_t firmwareSize;
+
+	// Set by the host at any time. The core disconnects, sets stopped and does nothing from then on.
+	volatile uint32_t stop;
+
+	// Everything below is set by the core.
+	volatile uint32_t stopped;
+	volatile uint32_t connected;
+	volatile uint32_t pressed;   // Bits 0-11: A, B, Select, Start, right, left, up, down, R, L, X, Y.
+	volatile uint32_t touch;     // Bits 0-11: X, 12-23: Y, 24: Touched. Both axes are 0-0xFFF.
+	volatile uint8_t ip[4];
+	volatile uint32_t packets;   // Number of input packets.
+
+	// Debugging.
+	volatile uint32_t step;          // See WifiStep.
+	volatile uint32_t bootStep;
+	volatile uint32_t error;         // Last error and the step it happened in.
+	volatile uint32_t errorStep;
+	volatile uint32_t failures;
+	volatile uint32_t disconnectReason;
+	volatile uint32_t rejectedCmd;
+	volatile uint32_t chipId;
+	volatile uint32_t badCmd;        // Last SDIO command that failed and its status.
+	volatile uint32_t badStatus;
+	volatile uint32_t frames;
+	volatile uint32_t connectFrames; // How long the last connection took.
+	volatile uint32_t lines;         // Time used by the last call in scanlines (63.6 us each).
+	volatile uint32_t maxLines;      // The host may reset this.
+	volatile uint32_t stackUsed;
+
+	// The first failure of all tries with the SDIO commands before it. No data, so it can't contain any keys.
+	volatile uint32_t firstError;
+	volatile uint32_t firstStep;     // step<<8 | bootStep.
+	volatile uint32_t ram[8];        // Parts of the chip's RAM after turning it on and before the start. See ar6k_boot.c.
+	volatile uint32_t stubResult;
+	volatile uint32_t numTries;
+	volatile DsrTry tries[DSR_MAX_TRIES]; // The last one stays at the end if there are more.
+	volatile uint32_t blockFrames;   // How long the part took that can't be interrupted.
+	volatile uint32_t traceCount;    // Number of commands. The last one is at (traceCount - 1) % DSR_TRACE_SIZE.
+	struct
+	{
+		uint32_t cmd, arg, resp, status;
+	} trace[DSR_TRACE_SIZE];
+	volatile uint32_t burst[8];      // How often 0, 1, ... 7 or more packets were waiting at once.
+
+	// How often these were pressed.
+	volatile uint32_t home;
+	volatile uint32_t power;
+} DsrShared;
+
+#define DSR_RUN(frames, lines)  (((frames) + 1u)<<16 | (lines))
+
+// At the start of the binary. The host copies it to its address and clears the memory behind it up to endAddr.
+typedef struct
+{
+	uint32_t magic;
+	uint32_t startAddr;
+	uint32_t endAddr;
+	// Returns after about the given number of scanlines. Works in interrupt handlers. Call it once per frame or use
+	// DSR_RUN() and tell how many frames have passed since the last call (0 is fine).
+	void (*run)(uint32_t lines);
+	DsrShared *shared;
+} DsrHeader;

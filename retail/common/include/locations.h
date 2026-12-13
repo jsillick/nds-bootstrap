@@ -205,7 +205,7 @@
 #define dev_CACHE_ADRESS_START_TWLSDK       0x0D000000
 #define dev_CACHE_ADRESS_START_TWLSDK_SMALL 0x0DFE0000
 
-#define dev_CACHE_ADRESS_SIZE                 0x1BE0000
+#define dev_CACHE_ADRESS_SIZE                 0x1B60000 // Ends before the remote input core (see ds_remote_host.h)
 #define dev_CACHE_ADRESS_SIZE_DSIMODE         0x17FF000
 #define dev_CACHE_ADRESS_SIZE_TWLSDK          0x1000000
 #define dev_CACHE_ADRESS_SIZE_TWLSDK_CHEAT    (dev_CACHE_ADRESS_SIZE_TWLSDK - CHEAT_ENGINE_TWLSDK_RESERVED_SIZE)
