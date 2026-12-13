@@ -54,7 +54,9 @@ typedef struct {
 	u32 frame; // Of the last press.
 } DsrButton;
 
-static DsrButton dsrHome, dsrPower;
+static DsrButton dsrHome;
+static u32 dsrPowerCount = 0;
+static u32 dsrPowerFrame = 0; // When we asked to turn off the console. 0: Not.
 static u8 dsrExit = DSR_EXIT_NONE;
 static bool dsrMenuWanted = false;
 
@@ -241,7 +243,7 @@ static void dsrRun(const u32 lines) {
 	dsrHeader->run(DSR_RUN(frames, lines));
 }
 
-// True if the button was pressed twice in a short time. There is no dialog, so a single press must not lose the progress.
+// True if the button was pressed twice in a short time. There is no dialog for HOME, so a single press must not lose the progress.
 static bool dsrPressedTwice(DsrButton* button, const u32 count) {
 	if (count == button->count) return false;
 	const bool twice = count - button->count > 1 || (button->count > 0 && dsrFrame - button->frame <= DSR_TWICE_FRAMES);
@@ -251,16 +253,36 @@ static bool dsrPressedTwice(DsrButton* button, const u32 count) {
 }
 
 static void dsrLeaveGame(void) {
+	if (dsrExit == DSR_EXIT_POWER) {
+		// The 3DS asks first. The game must continue if the answer is no.
+		dsrExit = DSR_EXIT_NONE;
+		dsrPowerFrame = dsrFrame;
+		writePowerManagement(PM_CONTROL_REG, readPowerManagement(PM_CONTROL_REG) | PM_SYSTEM_PWR);
+		return;
+	}
+
 	REG_MASTER_VOLUME = 0;
 	enterCriticalSection();
-	if (dsrExit == DSR_EXIT_POWER) {
-		writePowerManagement(PM_CONTROL_REG, PM_SYSTEM_PWR);
-	} else {
-		// Without a title to start here the console returns to the HOME Menu.
-		if (*(vu32*)0x02000300 == 0x434E4C54) *(vu32*)0x02000300 = 0; // 'TLNC'
-		rebootConsole();
-	}
+	// Without a title to start here the console returns to the HOME Menu.
+	if (*(vu32*)0x02000300 == 0x434E4C54) *(vu32*)0x02000300 = 0; // 'TLNC'
+	rebootConsole();
 	while (1);
+}
+
+static bool dsrSpiBusy(void) {
+	return (REG_SPICNT & (SPI_BUSY | BIT(11))) != 0;
+}
+
+static void dsrCheckPower(const u32 count) {
+	if (count != dsrPowerCount && dsrPowerFrame == 0) dsrExit = DSR_EXIT_POWER;
+	dsrPowerCount = count;
+}
+
+// Still running, so don't keep asking.
+static void dsrEndPowerOff(void) {
+	if (dsrPowerFrame == 0 || dsrFrame - dsrPowerFrame < 10 || dsrSpiBusy()) return;
+	writePowerManagement(PM_CONTROL_REG, readPowerManagement(PM_CONTROL_REG) & ~PM_SYSTEM_PWR);
+	dsrPowerFrame = 0;
 }
 
 // Nobody answers the HOME Menu dialog of the 3DS while it's open because it also stops us. So HOME opens the in-game menu.
@@ -277,12 +299,13 @@ static void dsrCheckHomePower(void) {
 		dsrHome.count = dsrHeader->shared->home;
 		dsrMenuWanted = true;
 	}
-	if (dsrPressedTwice(&dsrPower, dsrHeader->shared->power)) dsrExit = DSR_EXIT_POWER;
+	dsrCheckPower(dsrHeader->shared->power);
 
 	// Wait until the game has finished saving and nobody is using the power management chip.
-	if (dsrExit == DSR_EXIT_NONE || saveTimer != 0 || (REG_SPICNT & (SPI_BUSY | BIT(11))) || !dsrCanUseSd()) return;
+	if (dsrExit == DSR_EXIT_NONE || saveTimer != 0 || dsrSpiBusy() || !dsrCanUseSd()) return;
 
 	dsrLeaveGame();
+	unlockMutex(&saveMutex);
 }
 
 // For example after the HOME Menu dialog of the 3DS. It stops everything here, including us.
@@ -304,6 +327,7 @@ u32 dsrMenuFrame(const bool first) {
 
 	dsrFrame++;
 	if (saveTimer > 0 && ++saveTimer == 60) saveTimer = 0;
+	dsrEndPowerOff();
 	if (dsrState == DSR_CONNECTING) {
 		dsrConnect();
 	} else if (dsrState == DSR_RUNNING) {
@@ -317,7 +341,7 @@ u32 dsrMenuFrame(const bool first) {
 		dsrHome.count = shared->home;
 		if (frames >= DSR_MENU_DELAY) dsrExit = DSR_EXIT_HOME;
 	}
-	if (dsrPressedTwice(&dsrPower, shared->power)) dsrExit = DSR_EXIT_POWER;
+	dsrCheckPower(shared->power);
 	// The menu already made sure that nobody else uses the SD card.
 	if (dsrExit != DSR_EXIT_NONE && saveTimer == 0) dsrLeaveGame();
 
@@ -326,6 +350,7 @@ u32 dsrMenuFrame(const bool first) {
 
 static void dsrVBlank(void) {
 	dsrFrame++;
+	dsrEndPowerOff();
 	dsrKeysVBlank();
 	dsrWlVBlank();
 	if (dsrState == DSR_CONNECTING || dsrState == DSR_RUNNING) {
