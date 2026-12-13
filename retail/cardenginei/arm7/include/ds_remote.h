@@ -91,6 +91,9 @@ typedef struct
 	// How often these were pressed.
 	volatile uint32_t home;
 	volatile uint32_t power;
+
+	// Time used in all key exchanges together in scanlines. Only set on the ARM7.
+	volatile uint32_t keyLines;
 } DsrShared;
 
 #define DSR_RUN(frames, lines)  (((frames) + 1u)<<16 | (lines))
