@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Loads the WiFi core of ds-remote-input, connects once at the start of the game and merges the received buttons.
+// Loads the WiFi core of ds-remote-input, connects after the start of the game and merges the received buttons.
 // Part of cardengine.c because it needs its SD card state.
 #include "ds_remote.h"
 
@@ -12,6 +12,7 @@
 #define DSR_START_FRAME    300 // The game has finished its startup checks by then.
 #define DSR_CONNECT_LINES  200 // Of 263. The rest is for the game.
 #define DSR_CONNECT_FRAMES 900
+#define DSR_RECONNECT_TRIES 10 // Takes about 7 minutes because the core waits longer after each one.
 #define DSR_KEY_LINES      20  // Only used if many packets are waiting.
 #define DSR_KEY_LAST_LINE  165 // So we never run in the VBlank. The game updates its graphics there.
 #define DSR_VBLANK_LINES   6   // If the game doesn't read its buttons often enough.
@@ -32,6 +33,8 @@ static u32 dsrError = 0;
 static u32 dsrNetworks = 0;
 static u32 dsrKeyCalls = 0;
 static u32 dsrConnectFrames = 0;
+static bool dsrWorked = false;
+static u32 dsrLostFailures = 0; // Value of the core's counter when the connection was lost.
 static u32 dsrLastRun = 0;
 static u32 dsrVBlankRuns = 0;
 static aFile dsrLogFile;
@@ -202,13 +205,22 @@ static void dsrStart(void) {
 }
 
 // The key exchange needs most of each frame. Never stop the game completely: Pokemon Diamond shows an error if the ARM7
-// doesn't answer for 4 seconds.
+// doesn't answer for 4 seconds. While the core waits for its next try it returns immediately.
 static void dsrConnect(void) {
 	const DsrShared* shared = dsrHeader->shared;
 	dsrHeader->run(DSR_CONNECT_LINES);
 	if (shared->connected) {
+		// Replace the last log so it shows why the connection was lost.
+		if (dsrWorked && dsrLogsWritten > 2) dsrLogsWritten = 2;
+		dsrWorked = true;
 		dsrState = DSR_RUNNING;
 		dsrLastRun = dsrFrame;
+	} else if (dsrWorked) {
+		if (shared->failures - dsrLostFailures >= DSR_RECONNECT_TRIES) {
+			if (dsrLogsWritten > 2) dsrLogsWritten = 2;
+			dsrError = 4;
+			dsrState = DSR_OFF;
+		}
 	} else if (++dsrConnectFrames >= DSR_CONNECT_FRAMES || shared->failures >= 2) {
 		dsrError = 4;
 		dsrState = DSR_OFF;
@@ -281,8 +293,11 @@ static void dsrVBlank(void) {
 			dsrVBlankRuns++;
 		}
 		dsrCheckHomePower();
-		// Connecting again would stop the game for too long.
-		if (!dsrHeader->shared->connected) dsrState = DSR_OFF;
+		// For example after the HOME Menu dialog of the 3DS. It stops everything here, including us.
+		if (!dsrHeader->shared->connected) {
+			dsrLostFailures = dsrHeader->shared->failures;
+			dsrState = DSR_CONNECTING;
+		}
 	}
 
 	// After connecting and after about 20 and 45 seconds of playing.
