@@ -24,6 +24,13 @@ static u16* volatile dsrWlPending = NULL;
 static vu32 dsrWlDueFrame;
 static u8 dsrMac[6];
 
+// For reports to the ARM9, see dsrWlBeacon().
+static u32* dsrWlMutex = NULL;
+static vu16* dsrWlBusy;
+static u32* dsrWlBuffer;        // Address of the pointer to a structure with the pointer to the buffer.
+static vu32 dsrWlBeaconFrame;
+static u32 dsrWlBeaconTime;
+
 // Runs in the game's WM thread. msg: 6 halfwords header, command, number of parameters, parameters, then the space for
 // the answer: command, size, result, data. The caller has already set the first 2 of them.
 __attribute__((target("arm"), noinline, used)) static u16* dsrWlRequest(u16* msg) {
@@ -48,6 +55,9 @@ __attribute__((target("arm"), noinline, used)) static u16* dsrWlRequest(u16* msg
 			delay = 10;
 			break;
 		case 0x009: // MLME_Start
+			dsrWlBeaconTime = msg[25] / 16; // About ms to frames.
+			if (dsrWlBeaconTime < 2 || dsrWlBeaconTime > 60) dsrWlBeaconTime = 12;
+			dsrWlBeaconFrame = dsrFrame + dsrWlBeaconTime;
 			dsrWl.state = 0x40;
 			break;
 		case 0x00A: // MLME_MeasChannel
@@ -99,10 +109,34 @@ __attribute__((target("arm"), noinline, used)) static u16* dsrWlRequest(u16* msg
 	return msg;
 }
 
+#define DSR_IPC_FIFO_CNT  (*(vu16*)0x04000184)
+#define DSR_IPC_FIFO_SEND (*(vu32*)0x04000188)
+
+// The radio reports each beacon it has sent while the game waits for other players. Before GoldenEye 007 stops that, it
+// waits until 2 beacons have told everybody. So send the same message to the ARM9 as the game's WM library would.
+static void dsrWlBeacon(void) {
+	if (dsrWl.state != 0x40 || dsrWlMutex == NULL || (s32)(dsrFrame - dsrWlBeaconFrame) < 0) return;
+
+	// Is somebody using the buffer or the FIFO? Try again in the next frame.
+	if (dsrWlMutex[2] != 0 || (*dsrWlBusy & BIT(0)) || (DSR_IPC_FIFO_CNT & BIT(1))) return;
+	const u32 wm = *dsrWlBuffer;
+	if (wm < 0x02000000 || wm >= 0x03000000 || (wm & 3)) return;
+	const u32 buffer = ((u32*)wm)[2];
+	if (buffer < 0x02000000 || buffer >= 0x03000000 || (buffer & 3)) return;
+
+	*dsrWlBusy |= BIT(0); // The ARM9 clears it.
+	((vu16*)buffer)[0] = 8; // WM_StartParent
+	((vu16*)buffer)[1] = 0; // Success.
+	((vu16*)buffer)[4] = 2; // Beacon sent.
+	DSR_IPC_FIFO_SEND = buffer << 6 | 10; // Channel of the WM library.
+	dsrWlBeaconFrame = dsrFrame + dsrWlBeaconTime;
+}
+
 static void dsrWlFixAgain(void);
 
 static void dsrWlVBlank(void) {
 	dsrWlFixAgain();
+	dsrWlBeacon();
 	u16* msg = dsrWlPending;
 	if (msg != NULL && (s32)(dsrFrame - dsrWlDueFrame) >= 0) {
 		dsrWlPending = NULL;
@@ -114,6 +148,22 @@ static void dsrWlVBlank(void) {
 static u32 dsrBranchTarget(const u32* instr) {
 	const u32* target = (u32*)((u32)instr + 8 + ((s32)(*instr << 8) >> 6));
 	return *target == 0xE51FF004 ? target[1] : (u32)target; // ldr pc, [pc, #-4]
+}
+
+// get: The function which waits for the buffer for reports to the ARM9. The addresses we need are behind it.
+static void dsrWlFindBuffer(const u32* get) {
+	dsrWlMutex = NULL;
+	for (int i = 2; i < 24; i++) {
+		if (get[i] != 0xE12FFF1E) continue; // bx lr
+		for (int j = 2; j < i; j++) {
+			// ldr r0, [r0, #x]; ldr r0, [r0, #8]
+			if (get[j] != 0xE5900008 || (get[j - 1] & 0xFFFFF000) != 0xE5900000 || (get[i + 2] & 0xFF7FFFFF) != 0x027FFF96) continue;
+			dsrWlBusy   = (vu16*)get[i + 2];
+			dsrWlBuffer = (u32*)(get[i + 3] + (get[j - 1] & 0xFFF));
+			dsrWlMutex  = (u32*)get[i + 1];
+		}
+		return;
+	}
 }
 
 // p: ldrh r0, [r1, #14]. 11 instructions before are the start or 1 instruction before the start of the function.
@@ -133,6 +183,8 @@ static bool dsrWlPatchAt(u32* p) {
 	dsrWlReceive = (DsrQueueFunc)dsrBranchTarget(receive);
 	dsrWlQueue   = *(void**)((u32)queue + 8 + (*queue & 0xFFF));
 
+	if ((p[5] >> 24) == 0xEB) dsrWlFindBuffer((u32*)dsrBranchTarget(&p[5]));
+
 	const int lock = enterCriticalSection();
 	entry[0] = 0xE59FC000; // ldr r12, [pc]
 	entry[1] = 0xE12FFF1C; // bx r12
@@ -147,6 +199,7 @@ static bool dsrWlPatchAt(u32* p) {
 static void dsrWlFixAgain(void) {
 	u32* entry = (u32*)dsrWl.entry;
 	if (entry == NULL || entry[0] == 0xE59FC000) return;
+	if (dsrWl.state == 0x40) dsrWl.state = 0x20; // No more beacons.
 	if (dsrWlPatchAt(entry + 10) || dsrWlPatchAt(entry + 11)) dsrWlPending = NULL;
 }
 
