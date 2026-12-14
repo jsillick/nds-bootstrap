@@ -125,8 +125,11 @@ static void dsrMakeRandom(DsrShared* shared) {
 static bool dsrLoad(void) {
 	aFile file;
 	DsrFileHeader header;
+	// Luma3DS creates this file if InputRedirection is off.
+	getBootFileCluster(&file, "DSREMOTE.OFF", false);
+	const bool off = file.firstCluster != CLUSTER_FREE;
 	getBootFileCluster(&file, "DSREMOTE.BIN", false);
-	if (file.firstCluster == CLUSTER_FREE) {
+	if (off || file.firstCluster == CLUSTER_FREE) {
 		dsrError = 1;
 		return false;
 	}

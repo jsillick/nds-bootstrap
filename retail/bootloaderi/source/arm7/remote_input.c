@@ -41,6 +41,9 @@ static u32* keysLiteralThumb(const cardengineArm7* ce7) {
 
 void loadRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bool sdk5, const bool bootstrapOnFlashcard) {
 	aFile file;
+	// Luma3DS creates this file if InputRedirection is off.
+	getBootFileCluster(&file, "DSREMOTE.OFF", bootstrapOnFlashcard);
+	if (file.firstCluster != CLUSTER_FREE) return;
 	getBootFileCluster(&file, "DSREMOTE.BIN", bootstrapOnFlashcard);
 	if (file.firstCluster == CLUSTER_FREE) return;
 
