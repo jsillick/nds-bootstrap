@@ -218,7 +218,7 @@ static void printBattery(void) {
 #endif
 
 #ifndef B4DS
-// Remote input. The ARM7 sets the status to 0 without DSREMOTE.BIN. Call this after printTime().
+// Remote input. The ARM7 sets the status to 0 without remote input. Call this after printTime().
 static void printRemote(void) {
 	const u32 high = sharedAddr[8];
 	const u32 ip = (sharedAddr[7] >> 8 & 0xFFFF) | (high >> 8 & 0xFFFF) << 16;

@@ -1,25 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Loads DSREMOTE.BIN (ds-remote-input) for games in DSi mode. The card engine for this mode has no space left, so the
-// core does everything itself and we only put it in front of 2 functions of the card engine.
+// Remote input over Wi-Fi. Luma3DS (https://github.com/jsillick/Luma3DS) puts the program for it ("core") into the extra
+// RAM of the 3DS before we get started, if InputRedirection is on. In DS mode the card engine uses it (ds_remote_host.h).
+// In DSi mode the card engine has no space left, so the core does everything itself and we only put it in front of 2
+// functions of the card engine.
 #include <string.h>
 #include <nds/ndstypes.h>
 #include <nds/memory.h>
 
-#include "my_fat.h"
 #include "locations.h"
 #include "tonccpy.h"
 #include "debug_file.h"
 #include "cardengine_header_arm7.h"
 #include "../../../cardenginei/arm7/include/ds_remote.h"
 
-#define FILE_MAGIC 0x46525344 // "DSRF"
-
-typedef struct {
-	u32 magic;
-	u32 coreSize;
-	u32 firmwareSize;
-	u32 unused;
-} RemoteInputFile; // Followed by the core and the firmware.
+#define core ((const DsrHeader*)REMOTE_INPUT_LOCATION)
 
 typedef void (*KeysFunc)(u16* extKeys, u16 value);
 
@@ -39,35 +33,36 @@ static u32* keysLiteralThumb(const cardengineArm7* ce7) {
 	return (instr & 0xFF00) == 0x4B00 ? (u32*)(((addr + 4) & ~3) + (instr & 0xFF) * 4) : NULL;
 }
 
-void loadRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bool sdk5, const bool bootstrapOnFlashcard) {
-	aFile file;
-	// Luma3DS creates this file if InputRedirection is off.
-	getBootFileCluster(&file, "DSREMOTE.OFF", bootstrapOnFlashcard);
-	if (file.firstCluster != CLUSTER_FREE) return;
-	getBootFileCluster(&file, "DSREMOTE.BIN", bootstrapOnFlashcard);
-	if (file.firstCluster == CLUSTER_FREE) return;
+static bool isIntact(void) {
+	const DslInfo* info = (const DslInfo*)(core + 1);
+	return core->magic == DSR_MAGIC && core->startAddr == REMOTE_INPUT_LOCATION && core->hostMagic == DSR_HOST_MAGIC
+		&& core->endAddr > REMOTE_INPUT_LOCATION && core->endAddr < dev_CACHE_ADRESS_START_TWLSDK_SMALL && (core->endAddr & 3) == 0
+		&& info->magic == DSL_MAGIC && info->coreSize <= core->endAddr - REMOTE_INPUT_LOCATION
+		&& info->firmwareSize != 0 && info->firmwareSize <= dev_CACHE_ADRESS_START_TWLSDK_SMALL - core->endAddr
+		&& dsrCalcSum(core) == info->sum;
+}
 
-	RemoteInputFile info;
-	fileRead((char*)&info, &file, 0, sizeof(info));
-	if (info.magic != FILE_MAGIC || info.coreSize > 0x10000 || info.firmwareSize > 0x8000) return;
+// Returns how much of the RAM from REMOTE_INPUT_LOCATION must not be cleared.
+u32 findRemoteInput(void) {
+	if (!isIntact()) return 0;
 
-	const DsrHeader* core = (DsrHeader*)REMOTE_INPUT_LOCATION;
-	fileRead((char*)core, &file, sizeof(info), info.coreSize);
+	const DslInfo* info = (const DslInfo*)(core + 1);
+	toncset((u8*)core + info->coreSize, 0, core->endAddr - REMOTE_INPUT_LOCATION - info->coreSize);
+	core->shared->firmware     = (const u8*)core->endAddr;
+	core->shared->firmwareSize = info->firmwareSize;
+	return (core->endAddr + info->firmwareSize - REMOTE_INPUT_LOCATION + 31) & ~31;
+}
+
+// Only for DSi mode.
+void startRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bool sdk5) {
+	if (!isIntact()) return;
 
 	u32* literal = keysLiteral(ce7);
 	u32* literalThumb = keysLiteralThumb(ce7);
-	if (core->magic != DSR_MAGIC || core->startAddr != REMOTE_INPUT_LOCATION || core->hostMagic != DSR_HOST_MAGIC
-	 || core->endAddr + info.firmwareSize > dev_CACHE_ADRESS_START_TWLSDK_SMALL
-	 || literal == NULL || literalThumb == NULL || *literal != *literalThumb) {
+	if (literal == NULL || literalThumb == NULL || *literal != *literalThumb) {
 		dbg_printf("Remote input: Not compatible\n");
-		toncset((u8*)REMOTE_INPUT_LOCATION, 0, info.coreSize);
 		return;
 	}
-
-	toncset((u8*)core + info.coreSize, 0, core->endAddr - core->startAddr - info.coreSize);
-	fileRead((char*)core->endAddr, &file, sizeof(info) + info.coreSize, info.firmwareSize);
-	core->shared->firmware     = (const u8*)core->endAddr;
-	core->shared->firmwareSize = info.firmwareSize;
 
 	DsrHostConfig config = {
 		.sdk5   = sdk5,
@@ -83,5 +78,5 @@ void loadRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const boo
 	ce7->intr_vblank_orig_return = (u32)config.newVblank;
 	*literal      = (u32)config.newKeys;
 	*literalThumb = (u32)config.newKeys;
-	dbg_printf("Remote input loaded\n");
+	dbg_printf("Remote input started\n");
 }

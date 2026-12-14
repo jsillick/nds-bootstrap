@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Loads the WiFi core of ds-remote-input, connects after the start of the game and merges the received buttons.
+// Uses the Wi-Fi core that Luma3DS has put into the RAM (see remote_input.c of the bootloader), connects after the start of
+// the game and merges the received buttons.
 // Part of cardengine.c because it needs its SD card state.
 #include "ds_remote.h"
 
 // Extra RAM of the 3DS. dev_CACHE_ADRESS_SIZE is small enough for the ROM cache to end before this.
 #define DSR_CORE_ADDR      REMOTE_INPUT_LOCATION
 #define DSR_CORE_END       (REMOTE_INPUT_LOCATION + REMOTE_INPUT_SIZE)
-#define DSR_FILE_MAGIC     0x46525344 // "DSRF"
-#define DSR_LOG_MAGIC      0x4C525344 // "DSRL"
-#define DSR_LOG_SIZE       2048
 #define DSR_START_FRAME    300 // The game has finished its startup checks by then.
 #define DSR_CONNECT_LINES  200 // Of 263. The rest is for the game.
 #define DSR_CONNECT_FRAMES 900
@@ -17,27 +15,15 @@
 #define DSR_KEY_LAST_LINE  165 // So we never run in the VBlank. The game updates its graphics there.
 #define DSR_VBLANK_LINES   6   // If the game doesn't read its buttons often enough.
 
-typedef struct {
-	u32 magic;
-	u32 coreSize;
-	u32 firmwareSize;
-	u32 unused;
-} DsrFileHeader; // Followed by the core and the firmware.
-
 enum { DSR_WAITING, DSR_RUNNING, DSR_OFF, DSR_CONNECTING };
 
 static u8 dsrState = DSR_WAITING;
-static u8 dsrLogsWritten = 0;
 static u32 dsrFrame = 0;
 static u32 dsrError = 0;
-static u32 dsrNetworks = 0;
-static u32 dsrKeyCalls = 0;
 static u32 dsrConnectFrames = 0;
 static bool dsrWorked = false;
 static u32 dsrLostFailures = 0; // Value of the core's counter when the connection was lost.
 static u32 dsrLastRun = 0;
-static u32 dsrVBlankRuns = 0;
-static aFile dsrLogFile;
 
 #include "ds_remote_wl.h"
 #include "ds_remote_keys.h"
@@ -102,7 +88,6 @@ static void dsrLoadNetworks(DsrShared* shared) {
 			tonccpy(shared->networks[i].ssid, slot + 0x40, 32);
 			tonccpy(shared->networks[i].pmk, slot + 0x100, 32);
 			shared->networks[i].ssidSize = ssidSize;
-			dsrNetworks |= BIT(i);
 		}
 		toncset(slot, 0, 0x200);
 	}
@@ -122,55 +107,20 @@ static void dsrMakeRandom(DsrShared* shared) {
 	}
 }
 
-static bool dsrLoad(void) {
-	aFile file;
-	DsrFileHeader header;
-	// Luma3DS creates this file if InputRedirection is off.
-	getBootFileCluster(&file, "DSREMOTE.OFF", false);
-	const bool off = file.firstCluster != CLUSTER_FREE;
-	getBootFileCluster(&file, "DSREMOTE.BIN", false);
-	if (off || file.firstCluster == CLUSTER_FREE) {
-		dsrError = 1;
+static bool dsrPrepare(void) {
+	const DslInfo* info = (const DslInfo*)(dsrHeader + 1);
+	if (dsrHeader->magic != DSR_MAGIC || info->magic != DSL_MAGIC) {
+		dsrError = 1; // InputRedirection is off.
 		return false;
 	}
-	fileRead((char*)&header, &file, 0, sizeof(header));
-	if (header.magic != DSR_FILE_MAGIC || header.coreSize > 0x10000 || header.firmwareSize > 0x8000) {
-		dsrError = 2;
-		return false;
-	}
-
-	fileRead((char*)DSR_CORE_ADDR, &file, sizeof(header), header.coreSize);
-	if (dsrHeader->magic != DSR_MAGIC || dsrHeader->startAddr != DSR_CORE_ADDR
-	 || dsrHeader->endAddr + header.firmwareSize > DSR_CORE_END - 0x200) {
+	if (dsrCalcSum(dsrHeader) != info->sum) {
 		dsrError = 3;
 		return false;
 	}
-	toncset((u8*)DSR_CORE_ADDR + header.coreSize, 0, dsrHeader->endAddr - DSR_CORE_ADDR - header.coreSize);
-	fileRead((char*)dsrHeader->endAddr, &file, sizeof(header) + header.coreSize, header.firmwareSize);
 
-	DsrShared* shared = dsrHeader->shared;
-	shared->firmware     = (const u8*)dsrHeader->endAddr;
-	shared->firmwareSize = header.firmwareSize;
-	dsrMakeRandom(shared);
-	dsrLoadNetworks(shared);
+	dsrMakeRandom(dsrHeader->shared);
+	dsrLoadNetworks(dsrHeader->shared);
 	return true;
-}
-
-// Only the status for debugging. No network names or keys.
-static void dsrWriteLog(void) {
-	if (dsrLogFile.firstCluster == CLUSTER_FREE) return;
-
-	const u32 offset = __builtin_offsetof(DsrShared, stop);
-	u32 size = (dsrError != 0 && dsrError != 4) ? 0 : sizeof(DsrShared) - offset;
-	if (size > DSR_LOG_SIZE - 288) size = DSR_LOG_SIZE - 288;
-	u32 info[8] = {DSR_LOG_MAGIC, dsrFrame, dsrState, dsrError, dsrNetworks, dsrKeyCalls, dsrVBlankRuns, size};
-	const u32 pos = dsrLogsWritten * DSR_LOG_SIZE;
-	fileWrite((char*)info, &dsrLogFile, pos, 32);
-	if (size > 0) fileWrite((char*)dsrHeader->shared + offset, &dsrLogFile, pos + 32, size);
-	fileWrite((char*)&dsrWl, &dsrLogFile, pos + DSR_LOG_SIZE - 256, sizeof(dsrWl));
-	fileWrite((char*)&dsrKeys, &dsrLogFile, pos + DSR_LOG_SIZE - 128, sizeof(dsrKeys));
-	fileWrite((char*)&dsrTp, &dsrLogFile, pos + DSR_LOG_SIZE - 64, sizeof(dsrTp));
-	dsrLogsWritten++;
 }
 
 // Does the game or nds-bootstrap need our memory?
@@ -193,15 +143,12 @@ static bool dsrMemoryUsed(void) {
 }
 
 static void dsrStart(void) {
-	driveInitialize();
-	getBootFileCluster(&dsrLogFile, "DSREMOTE.LOG", false);
-
 	if (dsrMemoryUsed()) {
 		dsrError = 5;
 		dsrState = DSR_OFF;
 		return;
 	}
-	if (!dsrLoad()) {
+	if (!dsrPrepare()) {
 		dsrState = DSR_OFF;
 		return;
 	}
@@ -218,14 +165,11 @@ static void dsrConnect(void) {
 	const DsrShared* shared = dsrHeader->shared;
 	dsrHeader->run(DSR_CONNECT_LINES);
 	if (shared->connected) {
-		// Replace the last log so it shows why the connection was lost.
-		if (dsrWorked && dsrLogsWritten > 2) dsrLogsWritten = 2;
 		dsrWorked = true;
 		dsrState = DSR_RUNNING;
 		dsrLastRun = dsrFrame;
 	} else if (dsrWorked) {
 		if (shared->failures - dsrLostFailures >= DSR_RECONNECT_TRIES) {
-			if (dsrLogsWritten > 2) dsrLogsWritten = 2;
 			dsrError = 4;
 			dsrState = DSR_OFF;
 		}
@@ -318,7 +262,7 @@ static void dsrCheckLost(void) {
 	dsrState = DSR_CONNECTING;
 }
 
-// For the in-game menu. 0: Show nothing because DSREMOTE.BIN is missing or not loaded yet, 1: connecting, 2: connected,
+// For the in-game menu. 0: Show nothing because it is off or not started yet, 1: connecting, 2: connected,
 // 3: gave up. ip: First number in the lowest byte, 0 if not connected.
 u32 dsrMenuStatus(u32* ip) {
 	*ip = 0;
@@ -388,17 +332,9 @@ static void dsrVBlank(void) {
 	if (dsrState == DSR_RUNNING) {
 		if (dsrFrame - dsrLastRun > 2) {
 			dsrRun(DSR_VBLANK_LINES);
-			dsrVBlankRuns++;
 		}
 		dsrCheckHomePower();
 		dsrCheckLost();
-	}
-
-	// After connecting and after about 20 and 45 seconds of playing.
-	if (dsrLogsWritten == 0 || (dsrLogsWritten == 1 && dsrFrame >= 1200) || (dsrLogsWritten == 2 && dsrFrame >= 2700)) {
-		if (!dsrCanUseSd()) return;
-		dsrWriteLog();
-		unlockMutex(&saveMutex);
 	}
 }
 
@@ -408,7 +344,6 @@ static u32 dsrTouched(void) {
 
 // Bits 0-9 like REG_KEYINPUT, 10: X, 11: Y. 1 = pressed.
 static u32 dsrPressed(void) {
-	dsrKeyCalls++;
 	// The game calls this about 4 times per frame. Interrupts are handled one after the other so this can't happen while
 	// the core is already running.
 	if (dsrState == DSR_RUNNING && REG_VCOUNT <= DSR_KEY_LAST_LINE) dsrRun(DSR_KEY_LINES);

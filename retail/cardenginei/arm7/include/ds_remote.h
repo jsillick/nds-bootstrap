@@ -41,7 +41,7 @@ typedef struct
 	uint32_t random[16];
 	DsrNetwork networks[DSR_MAX_NETWORKS];
 
-	// Optional wifi_fw.bin. Without it the core restarts what is left in the RAM of the chip.
+	// Optional, made by arm9/source/wifi_firmware.c. Without it the core restarts what is left in the RAM of the chip.
 	const uint8_t *firmware;
 	uint32_t firmwareSize;
 
@@ -142,6 +142,35 @@ typedef struct
 	// by the core then. Older cores don't have DSR_HOST_MAGIC here.
 	uint32_t hostMagic;
 	void (*hostInit)(DsrHostConfig *config); // Call it before the game starts. firmware must already be set.
-	const void *hostStatus;                  // For debugging. See tools/read_ram_dump.py.
+	const void *hostStatus;                  // For debugging.
 	uint32_t hostStatusSize;
 } DsrHeader;
+
+#define DSL_MAGIC         (0x344C5344u) // "DSL4"
+
+// Directly behind DsrHeader. Luma3DS puts the program into the RAM and the firmware of the Wi-Fi chip to endAddr before
+// anything else gets started. The sizes and the sum are set then, so others (nds-bootstrap) can check and use it.
+typedef struct
+{
+	uint32_t magic;
+	uint32_t boot;         // See remote_input_twl.h. Subtract startAddr for the offset in the program.
+	uint32_t coreSize;     // The memory from there up to endAddr must be cleared before the first use.
+	uint32_t firmwareSize; // 0: Not from Luma3DS.
+	uint32_t sum;          // See dsrCalcSum().
+} DslInfo;
+
+static inline uint32_t dsrAddSum(uint32_t sum, const uint32_t *ptr, const uint32_t *const end)
+{
+	while(ptr < end) sum = (sum<<1 | sum>>31) + *ptr++;
+	return sum;
+}
+
+// Of everything except DslInfo. Only valid until the first use because the program has variables.
+static inline uint32_t dsrCalcSum(const DsrHeader *const core)
+{
+	const DslInfo *const info = (const DslInfo*)(core + 1);
+	const uint32_t *const firmware = (const uint32_t*)core->endAddr;
+	uint32_t sum = dsrAddSum(0, (const uint32_t*)core, (const uint32_t*)info);
+	sum = dsrAddSum(sum, (const uint32_t*)(info + 1), (const uint32_t*)core + info->coreSize / 4);
+	return dsrAddSum(sum, firmware, firmware + info->firmwareSize / 4);
+}

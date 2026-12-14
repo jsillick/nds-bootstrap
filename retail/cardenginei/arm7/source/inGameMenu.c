@@ -42,7 +42,7 @@ extern void unloadInGameMenu(void);
 
 #ifdef TWLSDK
 #include "ds_remote.h"
-DsrMenu remoteMenu = {0}; // Filled by the bootloader if DSREMOTE.BIN exists
+DsrMenu remoteMenu = {0}; // Filled by the bootloader if Luma3DS has loaded remote input
 #else
 extern u32 dsrMenuFrame(const bool first); // ds_remote_host.h
 extern u32 dsrMenuStatus(u32* ip);

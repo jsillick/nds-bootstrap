@@ -340,7 +340,10 @@ static void resetMemory_ARM7(void) {
 	toncset32((u32*)0x02FFFDFC, 0, 1);		// clear TWLCFG address
 	dma_twlFill32(0, 0, (u32*)0x02FFFE00, 0x200);		// clear part of EWRAM: header
 	if (consoleModel > 0) {
-		dma_twlFill32(0, 0, (u32*)0x0D000000, 0x1000000);		// clear extra RAM
+		extern u32 findRemoteInput(void);
+		const u32 remoteInputSize = (consoleModel >= 2) ? findRemoteInput() : 0;
+		dma_twlFill32(0, 0, (u32*)0x0D000000, REMOTE_INPUT_LOCATION - 0x0D000000);		// clear extra RAM - except remote input
+		dma_twlFill32(0, 0, (u32*)(REMOTE_INPUT_LOCATION + remoteInputSize), REMOTE_INPUT_SIZE - remoteInputSize);
 	}
 	REG_IE = 0;
 	REG_IF = ~0;
@@ -2452,8 +2455,8 @@ int arm7_main(void) {
 		}
 
 		if (consoleModel >= 2 && useSdk5ce7 && !isDSiWare && !gameOnFlashcard && romTid[0] != 'U') {
-			extern void loadRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bool sdk5, const bool bootstrapOnFlashcard);
-			loadRemoteInput((cardengineArm7*)ce7Location, ndsHeader, true, bootstrapOnFlashcard);
+			extern void startRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bool sdk5);
+			startRemoteInput((cardengineArm7*)ce7Location, ndsHeader, true);
 		}
 
 		hookNdsRetailArm9(
