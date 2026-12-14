@@ -61,7 +61,7 @@ __attribute__((target("arm"), noinline, used)) static u16* dsrWlRequest(u16* msg
 			for (int i = 0; i < 3; i++) answer[3 + i] = dsrMac[i * 2] | dsrMac[i * 2 + 1] << 8;
 			break;
 		case 0x283: // PARAMGET_EnableChannel
-			answer[3] = 0x0FFE; // 1-11
+			answer[3] = 0x3FFE; // 1-13, like a DS. Nintendo WFC searches all of them and a missing one is a fatal error.
 			answer[4] = 1;
 			break;
 		case 0x284: // PARAMGET_Mode
