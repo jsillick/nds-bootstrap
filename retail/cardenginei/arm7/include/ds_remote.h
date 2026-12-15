@@ -149,7 +149,7 @@ typedef struct
 #define DSL_MAGIC         (0x344C5344u) // "DSL4"
 
 // Directly behind DsrHeader. Luma3DS puts the program into the RAM and the firmware of the Wi-Fi chip to endAddr before
-// anything else gets started. The sizes and the sum are set then, so others (nds-bootstrap) can check and use it.
+// anything else gets started. It also sets the sizes and the sum, so others (nds-bootstrap) can check and use it.
 typedef struct
 {
 	uint32_t magic;
@@ -165,12 +165,16 @@ static inline uint32_t dsrAddSum(uint32_t sum, const uint32_t *ptr, const uint32
 	return sum;
 }
 
-// Of everything except DslInfo. Only valid until the first use because the program has variables.
-static inline uint32_t dsrCalcSum(const DsrHeader *const core)
+// Of everything except DslInfo. Only valid until the first use because the program has variables. firmware: Where it is now.
+static inline uint32_t dsrCalcSumAt(const DsrHeader *const core, const uint32_t *const firmware)
 {
 	const DslInfo *const info = (const DslInfo*)(core + 1);
-	const uint32_t *const firmware = (const uint32_t*)core->endAddr;
 	uint32_t sum = dsrAddSum(0, (const uint32_t*)core, (const uint32_t*)info);
 	sum = dsrAddSum(sum, (const uint32_t*)(info + 1), (const uint32_t*)core + info->coreSize / 4);
 	return dsrAddSum(sum, firmware, firmware + info->firmwareSize / 4);
+}
+
+static inline uint32_t dsrCalcSum(const DsrHeader *const core)
+{
+	return dsrCalcSumAt(core, (const uint32_t*)core->endAddr);
 }
