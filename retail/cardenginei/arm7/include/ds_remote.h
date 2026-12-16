@@ -101,7 +101,14 @@ typedef struct
 	volatile uint32_t netMagic;
 	void (*netCheck)(void);
 	volatile uint32_t net[8];        // Debugging, see GnStat in game_wm.c.
+
+	// Debugging: The core sends reports over the network once a second (see gameNetDebugTick()). If debugMagic is
+	// DSR_DEBUG_MAGIC, the host may set hostDebug to add its own part (words 16-117, see host.c).
+	volatile uint32_t debugMagic;
+	void (*volatile hostDebug)(uint32_t *out);
 } DsrShared;
+
+#define DSR_DEBUG_MAGIC   (0x31474244u) // "DBG1"
 
 #define DSR_NET_MAGIC     (0x3154454Eu) // "NET1"
 

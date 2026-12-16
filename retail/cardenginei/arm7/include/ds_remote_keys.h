@@ -21,6 +21,21 @@ static struct {
 
 static u32 dsrKeysPos = 0;
 
+// Debugging: 0x04000130 without the other address near it.
+#define DSR_KEYS_MISSES 32
+static struct {
+	u32 count;
+	u32 addr[DSR_KEYS_MISSES];
+} dsrKeysMiss;
+
+static void dsrKeysAddMiss(const u32 addr) {
+	for (u32 i = 0; i < dsrKeysMiss.count && i < DSR_KEYS_MISSES; i++) {
+		if (dsrKeysMiss.addr[i] == addr) return;
+	}
+	if (dsrKeysMiss.count < DSR_KEYS_MISSES) dsrKeysMiss.addr[dsrKeysMiss.count] = addr;
+	dsrKeysMiss.count++;
+}
+
 static void dsrKeysVBlank(void) {
 	const u32 xyAddr  = (valueBits & isSdk5) ? 0x02FFFFA8 : 0x027FFFA8;
 	const u32 newAddr = xyAddr - 0x30;
@@ -52,5 +67,6 @@ static void dsrKeysVBlank(void) {
 			*(vu32*)ptr = newAddr;
 			break;
 		}
+		if (*ptr == 0x04000130) dsrKeysAddMiss((u32)ptr);
 	}
 }
