@@ -67,7 +67,7 @@ static void dsrReadNvram(u32 addr, u8* dst, u32 size) {
 	*dst = dsrSpi(0);
 }
 
-// Network settings of the console. 3 slots with the name and the finished WPA2 key.
+// Network settings of the console. 3 slots with the name and the finished WPA or WPA2 key.
 static void dsrLoadNetworks(DsrShared* shared) {
 	const u16 spiBak = REG_SPICNT;
 
@@ -83,7 +83,7 @@ static void dsrLoadNetworks(DsrShared* shared) {
 		dsrReadNvram(settings - 0x400 - (3 - i) * 0x200, slot, 0x200);
 
 		const u32 ssidSize = *(u16*)(slot + 0xE8);
-		if (slot[0xE7] != 0xFF && ssidSize > 0 && ssidSize <= 32 && (slot[0x181] == 5 || slot[0x181] == 7)
+		if (slot[0xE7] != 0xFF && ssidSize > 0 && ssidSize <= 32 && slot[0x181] >= 4 && slot[0x181] <= 7
 		&& swiCRC16(0, slot, 0xFE) == *(u16*)(slot + 0xFE) && swiCRC16(0, slot + 0x100, 0xFE) == *(u16*)(slot + 0x1FE)) {
 			tonccpy(shared->networks[i].ssid, slot + 0x40, 32);
 			tonccpy(shared->networks[i].pmk, slot + 0x100, 32);
