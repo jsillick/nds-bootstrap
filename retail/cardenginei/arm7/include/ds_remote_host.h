@@ -190,6 +190,12 @@ static void dsrRun(const u32 lines) {
 	dsrHeader->run(DSR_RUN(frames, lines));
 }
 
+// Nintendo WFC of some games over our connection, see game_wm.c in Luma3DS. Older cores don't have it.
+static void dsrNetCheck(void) {
+	const DsrShared* shared = dsrHeader->shared;
+	if (shared->netMagic == DSR_NET_MAGIC && shared->netCheck != NULL) shared->netCheck();
+}
+
 // True if the button was pressed twice in a short time. There is no dialog for HOME, so a single press must not lose the progress.
 static bool dsrPressedTwice(DsrButton* button, const u32 count) {
 	if (count == button->count) return false;
@@ -315,6 +321,7 @@ static void dsrVBlank(void) {
 	if (dsrState == DSR_CONNECTING || dsrState == DSR_RUNNING) {
 		dsrWlCheck();
 		dsrTpCheck();
+		dsrNetCheck();
 	}
 
 	if (dsrState == DSR_WAITING) {
@@ -346,7 +353,10 @@ static u32 dsrTouched(void) {
 static u32 dsrPressed(void) {
 	// The game calls this about 4 times per frame. Interrupts are handled one after the other so this can't happen while
 	// the core is already running.
-	if (dsrState == DSR_RUNNING && REG_VCOUNT <= DSR_KEY_LAST_LINE) dsrRun(DSR_KEY_LINES);
+	if (dsrState == DSR_RUNNING && REG_VCOUNT <= DSR_KEY_LAST_LINE) {
+		dsrRun(DSR_KEY_LINES);
+		dsrNetCheck();
+	}
 	const u32 pressed = dsrState == DSR_RUNNING ? dsrHeader->shared->pressed : 0;
 	dsrKeys.everPressed |= pressed;
 	return pressed;

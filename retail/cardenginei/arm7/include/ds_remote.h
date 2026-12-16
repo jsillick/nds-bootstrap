@@ -94,7 +94,16 @@ typedef struct
 
 	// Time used in all key exchanges together in scanlines. Only set on the ARM7.
 	volatile uint32_t keyLines;
+
+	// Nintendo Wi-Fi Connection of DS games over our connection (see game_wm.c). Older cores don't have this, so only use
+	// it if netMagic is DSR_NET_MAGIC. The host calls netCheck() once per frame and after each run(), never while run()
+	// is running. It works in interrupt handlers and returns quickly.
+	volatile uint32_t netMagic;
+	void (*netCheck)(void);
+	volatile uint32_t net[8];        // Debugging, see GnStat in game_wm.c.
 } DsrShared;
+
+#define DSR_NET_MAGIC     (0x3154454Eu) // "NET1"
 
 #define DSR_RUN(frames, lines)  (((frames) + 1u)<<16 | (lines))
 
