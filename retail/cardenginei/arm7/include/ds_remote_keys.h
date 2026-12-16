@@ -21,6 +21,10 @@ static struct {
 
 static u32 dsrKeysPos = 0;
 
+// The ARM9 may still have the old address in its data cache, for example when the code of an overlay runs all the time.
+// Set after each change, the host asks the ARM9 to flush its cache (see dsrVBlank() in nds-bootstrap).
+static bool dsrKeysChanged = false;
+
 // Debugging: 0x04000130 without the other address near it.
 #define DSR_KEYS_MISSES 32
 static struct {
@@ -46,6 +50,7 @@ static void dsrKeysVBlank(void) {
 		if (*ptr == 0x04000130) {
 			*ptr = newAddr;
 			dsrKeys.fixedAgain++;
+			dsrKeysChanged = true;
 		}
 	}
 
@@ -65,6 +70,7 @@ static void dsrKeysVBlank(void) {
 			// The oldest ones may belong to an overlay that is gone. The search finds them again anyway.
 			dsrKeys.addr[dsrKeys.count++ % DSR_KEYS_MAX] = (u32)ptr;
 			*(vu32*)ptr = newAddr;
+			dsrKeysChanged = true;
 			break;
 		}
 		if (*ptr == 0x04000130) dsrKeysAddMiss((u32)ptr);

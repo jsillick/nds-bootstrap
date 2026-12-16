@@ -1705,6 +1705,9 @@ void myIrqHandlerIPC(void) {
 		case 0x9:
 			inGameMenu((s32*)0);
 			break;
+		case 0xA: // Remote input has changed the code of the game (ds_remote_keys.h).
+			cacheFlush();
+			break;
 	}
 
 	if (sharedAddr[4] == 0x57534352) {

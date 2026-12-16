@@ -340,6 +340,10 @@ static void dsrVBlank(void) {
 	dsrFrame++;
 	dsrEndPowerOff();
 	dsrKeysVBlank();
+	if (dsrKeysChanged) {
+		dsrKeysChanged = false;
+		IPC_SendSync(0xA); // The ARM9 may still have the old address in its data cache.
+	}
 	dsrWlVBlank();
 	if (dsrState == DSR_CONNECTING || dsrState == DSR_RUNNING) {
 		dsrWlCheck();
