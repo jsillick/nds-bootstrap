@@ -38,7 +38,7 @@ static bool isIntact(void) {
 	return core->magic == DSR_MAGIC && core->startAddr == REMOTE_INPUT_LOCATION && core->hostMagic == DSR_HOST_MAGIC
 		&& core->endAddr > REMOTE_INPUT_LOCATION && core->endAddr < dev_CACHE_ADRESS_START_TWLSDK_SMALL && (core->endAddr & 3) == 0
 		&& info->magic == DSL_MAGIC && info->coreSize <= core->endAddr - REMOTE_INPUT_LOCATION
-		&& info->firmwareSize != 0 && info->firmwareSize <= dev_CACHE_ADRESS_START_TWLSDK_SMALL - core->endAddr
+		&& info->firmwareSize <= dev_CACHE_ADRESS_START_TWLSDK_SMALL - core->endAddr // 0 since Luma3DS stopped adding it
 		&& dsrCalcSum(core) == info->sum;
 }
 
@@ -48,8 +48,8 @@ u32 findRemoteInput(void) {
 
 	const DslInfo* info = (const DslInfo*)(core + 1);
 	toncset((u8*)core + info->coreSize, 0, core->endAddr - REMOTE_INPUT_LOCATION - info->coreSize);
-	core->shared->firmware     = (const u8*)core->endAddr;
-	core->shared->firmwareSize = info->firmwareSize;
+	// The core restarts the Wi-Fi firmware that is still in the chip. Older versions of Luma3DS also put a copy behind the
+	// core, which is kept so that the sum stays valid, but not used.
 	return (core->endAddr + info->firmwareSize - REMOTE_INPUT_LOCATION + 31) & ~31;
 }
 

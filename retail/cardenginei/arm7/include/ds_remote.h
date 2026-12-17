@@ -41,7 +41,8 @@ typedef struct
 	uint32_t random[16];
 	DsrNetwork networks[DSR_MAX_NETWORKS];
 
-	// Optional, made by arm9/source/wifi_firmware.c. Without it the core restarts what is left in the RAM of the chip.
+	// Not used on the ARM7 anymore, the core only restarts what the 3DS side has left in the RAM of the chip. Only kept so
+	// that the layout stays the same. The ARM11 code for GBA games uses them, see remote_input_arm11.h.
 	const uint8_t *firmware;
 	uint32_t firmwareSize;
 
@@ -157,21 +158,20 @@ typedef struct
 	// Optional, for hosts without space for their own code (nds-bootstrap in DSi mode). Everything run() needs is done
 	// by the core then. Older cores don't have DSR_HOST_MAGIC here.
 	uint32_t hostMagic;
-	void (*hostInit)(DsrHostConfig *config); // Call it before the game starts. firmware must already be set.
+	void (*hostInit)(DsrHostConfig *config); // Call it before the game starts.
 	const void *hostStatus;                  // For debugging.
 	uint32_t hostStatusSize;
 } DsrHeader;
 
 #define DSL_MAGIC         (0x344C5344u) // "DSL4"
 
-// Directly behind DsrHeader. Luma3DS puts the program into the RAM and the firmware of the Wi-Fi chip to endAddr before
-// anything else gets started. It also sets the sizes and the sum, so others (nds-bootstrap) can check and use it.
+// Directly behind DsrHeader. Luma3DS puts the program into the RAM before anything else gets started. It also sets the sizes and the sum, so others (nds-bootstrap) can check and use it.
 typedef struct
 {
 	uint32_t magic;
 	uint32_t boot;         // See remote_input_twl.h. Subtract startAddr for the offset in the program.
 	uint32_t coreSize;     // The memory from there up to endAddr must be cleared before the first use.
-	uint32_t firmwareSize; // 0: Not from Luma3DS.
+	uint32_t firmwareSize; // At endAddr. Always 0 now. Older versions of Luma3DS put a copy of the Wi-Fi firmware there.
 	uint32_t sum;          // See dsrCalcSum().
 } DslInfo;
 
