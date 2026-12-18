@@ -399,7 +399,8 @@ static void dsrVBlank(void) {
 
 	if (dsrState == DSR_IDLE) {
 		// Let the core disconnect after the game has ended Nintendo WFC.
-		if (dsrHeader->shared->connected) dsrRun(DSR_VBLANK_LINES);
+		// The core only publishes netCheck (the hooks for Nintendo WFC) in its first run. While offline it just waits.
+		if (dsrHeader->shared->connected || dsrHeader->shared->netCheck == NULL) dsrRun(DSR_VBLANK_LINES);
 		else if (dsrHeader->shared->netWanted) dsrStartSession();
 		return;
 	}
