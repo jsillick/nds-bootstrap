@@ -444,7 +444,7 @@ static u32 dsrPressed(void) {
 	// The game calls this about 4 times per frame. Interrupts are handled one after the other so this can't happen while
 	// the core is already running.
 	// Without remote input (Nintendo WFC only) once per frame is enough. Each run takes a while with interrupts off, which
-	// made the music in Mario Kart DS crackle.
+	// is too long for the sound of some games.
 	if (dsrState == DSR_RUNNING && REG_VCOUNT <= DSR_KEY_LAST_LINE && (dsrInput || dsrFrame != dsrLastRun)) {
 		dsrRun(DSR_KEY_LINES);
 		dsrNetCheck();
