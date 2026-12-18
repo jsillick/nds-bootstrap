@@ -309,6 +309,17 @@ static void dsrCheckLost(void) {
 // 3: gave up. ip: First number in the lowest byte, 0 if not connected.
 u32 dsrMenuStatus(u32* ip) {
 	*ip = 0;
+	// A word for finding problems (see printRemote() of the in-game menu). net[0]: flags of game_wm.c,
+	// net[6]: requests that reached game_wm.c, net[7]: last answered request.
+	if (dsrState != DSR_WAITING) {
+		const DsrShared* shared = dsrHeader->shared;
+		*ip = (shared->netMagic == DSR_NET_MAGIC ? (shared->net[0] & 0xFF) : 0xFF)
+		    | (dsrState & 0x7) << 8 | (dsrInput ? BIT(11) : 0) | (shared->netWanted ? BIT(12) : 0)
+		    | (shared->offline ? BIT(13) : 0) | (shared->connected ? BIT(14) : 0)
+		    | ((*(vu16*)0x04004C04 & BIT(8)) ? BIT(15) : 0)
+		    | (shared->net[6] > 0xFF ? 0xFF : shared->net[6] & 0xFF) << 16 | (shared->net[7] & 0xFF) << 24;
+		return 4;
+	}
 	if (dsrState == DSR_CONNECTING) return 1;
 	if (dsrState == DSR_OFF && dsrError == 4) return 3;
 	if (dsrState != DSR_RUNNING) return 0;

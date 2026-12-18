@@ -226,6 +226,11 @@ static void printRemote(void) {
 	const int y = 0x18 - 5;
 	if (status == 0) return;
 
+	if (status == 4) {
+		print(1, y, (const unsigned char *)"Wi-Fi:", FONT_LIGHT_GRAY, false);
+		printHex(8, y, ip, 4, FONT_LIGHT_BLUE, false);
+		return;
+	}
 	print(1, y, (const unsigned char *)"Remote:", FONT_LIGHT_GRAY, false);
 	if (status != 2) {
 		print(9, y, (const unsigned char *)(status == 1 ? "connecting" : "not connected"), FONT_LIGHT_GRAY, false);
