@@ -15,7 +15,8 @@
 #define DSR_KEY_LAST_LINE  165 // So we never run in the VBlank. The game updates its graphics there.
 #define DSR_VBLANK_LINES   6   // If the game doesn't read its buttons often enough.
 
-enum { DSR_WAITING, DSR_RUNNING, DSR_OFF, DSR_CONNECTING };
+// DSR_IDLE: Modern Wi-Fi only (see DSL_FEATURE_*), waiting until the game uses Nintendo WFC. The core stays offline.
+enum { DSR_WAITING, DSR_RUNNING, DSR_OFF, DSR_CONNECTING, DSR_IDLE };
 
 static u8 dsrState = DSR_WAITING;
 static u32 dsrFrame = 0;
@@ -24,6 +25,9 @@ static u32 dsrConnectFrames = 0;
 static bool dsrWorked = false;
 static u32 dsrLostFailures = 0; // Value of the core's counter when the connection was lost.
 static u32 dsrLastRun = 0;
+static bool dsrInput = true;       // Remote input. Otherwise only modern Wi-Fi.
+static bool dsrWlPatched = false;
+static u32 dsrStartFailures = 0;   // Value of the core's counter when this session of Nintendo WFC started.
 
 #include "ds_remote_wl.h"
 #include "ds_remote_keys.h"
@@ -118,6 +122,8 @@ static bool dsrPrepare(void) {
 		return false;
 	}
 
+	dsrInput = (info->features & DSL_FEATURE_INPUT) || !(info->features & DSL_FEATURE_WIFI);
+	if (!dsrInput) dsrHeader->shared->offline = 1; // Before the core runs for the first time.
 	dsrMakeRandom(dsrHeader->shared);
 	dsrLoadNetworks(dsrHeader->shared);
 	return true;
@@ -153,9 +159,44 @@ static void dsrStart(void) {
 		return;
 	}
 
+	if (!dsrInput) {
+		// The radio of the DS stays the game's until it uses Nintendo WFC.
+		dsrState = DSR_IDLE;
+		return;
+	}
+
 	// Before the core switches off the radio of the DS.
 	dsrWlPatch();
+	dsrWlPatched = true;
 	dsrTpPatch();
+	dsrState = DSR_CONNECTING;
+}
+
+// Remote input stops for good. Modern Wi-Fi only tries again the next time the game asks for Nintendo WFC: The game shows
+// its error in the meantime.
+static void dsrGiveUp(void) {
+	dsrError = 4;
+	if (dsrInput) {
+		dsrState = DSR_OFF;
+		return;
+	}
+	dsrHeader->shared->offline = 1;
+	dsrHeader->shared->netWanted = 0;
+	dsrState = DSR_IDLE;
+}
+
+// Modern Wi-Fi only: The game has started Nintendo WFC (see game_wm.c in Luma3DS).
+static void dsrStartSession(void) {
+	DsrShared* shared = dsrHeader->shared;
+	if (!dsrWlPatched) {
+		// Before the core switches off the radio of the DS.
+		dsrWlPatch();
+		dsrWlPatched = true;
+	}
+	dsrWorked = false;
+	dsrStartFailures = shared->failures;
+	dsrConnectFrames = 0;
+	shared->offline = 0;
 	dsrState = DSR_CONNECTING;
 }
 
@@ -169,13 +210,9 @@ static void dsrConnect(void) {
 		dsrState = DSR_RUNNING;
 		dsrLastRun = dsrFrame;
 	} else if (dsrWorked) {
-		if (shared->failures - dsrLostFailures >= DSR_RECONNECT_TRIES) {
-			dsrError = 4;
-			dsrState = DSR_OFF;
-		}
-	} else if (++dsrConnectFrames >= DSR_CONNECT_FRAMES || shared->failures >= 2) {
-		dsrError = 4;
-		dsrState = DSR_OFF;
+		if (shared->failures - dsrLostFailures >= DSR_RECONNECT_TRIES) dsrGiveUp();
+	} else if (++dsrConnectFrames >= DSR_CONNECT_FRAMES || shared->failures - dsrStartFailures >= 2) {
+		dsrGiveUp();
 	}
 }
 
@@ -299,7 +336,7 @@ u32 dsrMenuFrame(const bool first) {
 		dsrRun(DSR_MENU_LINES);
 		dsrCheckLost();
 	}
-	if (dsrState != DSR_RUNNING) return 0;
+	if (dsrState != DSR_RUNNING || !dsrInput) return 0;
 
 	const DsrShared* shared = dsrHeader->shared;
 	if (shared->home != dsrHome.count) {
@@ -339,15 +376,15 @@ static void dsrDebugFill(u32* out) {
 static void dsrVBlank(void) {
 	dsrFrame++;
 	dsrEndPowerOff();
-	dsrKeysVBlank();
+	if (dsrInput) dsrKeysVBlank();
 	if (dsrKeysChanged) {
 		dsrKeysChanged = false;
 		IPC_SendSync(0xA); // The ARM9 may still have the old address in its data cache.
 	}
 	dsrWlVBlank();
-	if (dsrState == DSR_CONNECTING || dsrState == DSR_RUNNING) {
-		dsrWlCheck();
-		dsrTpCheck();
+	if (dsrState == DSR_CONNECTING || dsrState == DSR_RUNNING || dsrState == DSR_IDLE) {
+		if (dsrWlPatched) dsrWlCheck();
+		if (dsrInput) dsrTpCheck();
 		dsrNetCheck();
 		DsrShared* shared = dsrHeader->shared; // Older cores don't have these.
 		if (shared->debugMagic == DSR_DEBUG_MAGIC && shared->hostDebug == NULL) shared->hostDebug = dsrDebugFill;
@@ -360,22 +397,34 @@ static void dsrVBlank(void) {
 		return;
 	}
 
+	if (dsrState == DSR_IDLE) {
+		// Let the core disconnect after the game has ended Nintendo WFC.
+		if (dsrHeader->shared->connected) dsrRun(DSR_VBLANK_LINES);
+		else if (dsrHeader->shared->netWanted) dsrStartSession();
+		return;
+	}
+
 	if (dsrState == DSR_CONNECTING) {
 		dsrConnect();
 		return;
 	}
 
 	if (dsrState == DSR_RUNNING) {
+		if (!dsrInput && !dsrHeader->shared->netWanted) {
+			dsrHeader->shared->offline = 1;
+			dsrState = DSR_IDLE;
+			return;
+		}
 		if (dsrFrame - dsrLastRun > 2) {
 			dsrRun(DSR_VBLANK_LINES);
 		}
-		dsrCheckHomePower();
+		if (dsrInput) dsrCheckHomePower();
 		dsrCheckLost();
 	}
 }
 
 static u32 dsrTouched(void) {
-	return dsrState == DSR_RUNNING ? dsrHeader->shared->touch : 0;
+	return dsrState == DSR_RUNNING && dsrInput ? dsrHeader->shared->touch : 0;
 }
 
 // Bits 0-9 like REG_KEYINPUT, 10: X, 11: Y. 1 = pressed.
@@ -386,7 +435,7 @@ static u32 dsrPressed(void) {
 		dsrRun(DSR_KEY_LINES);
 		dsrNetCheck();
 	}
-	const u32 pressed = dsrState == DSR_RUNNING ? dsrHeader->shared->pressed : 0;
+	const u32 pressed = dsrState == DSR_RUNNING && dsrInput ? dsrHeader->shared->pressed : 0;
 	dsrKeys.everPressed |= pressed;
 	return pressed;
 }

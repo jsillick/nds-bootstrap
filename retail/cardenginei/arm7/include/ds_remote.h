@@ -107,6 +107,13 @@ typedef struct
 	// DSR_DEBUG_MAGIC, the host may set hostDebug to add its own part (words 16-117, see host.c).
 	volatile uint32_t debugMagic;
 	void (*volatile hostDebug)(uint32_t *out);
+
+	// Modern Wi-Fi without remote input (DSL_FEATURE_WIFI only): The core only connects while the game uses Nintendo WFC.
+	// Set by the host at any time: Not 0: Disconnect (if connected) and wait, without using the Wi-Fi chip.
+	volatile uint32_t offline;
+	// Set by game_wm.c: The game wants Nintendo WFC (a scan for an access point), 0 again when it has ended it. The host
+	// may clear it after giving up.
+	volatile uint32_t netWanted;
 } DsrShared;
 
 #define DSR_DEBUG_MAGIC   (0x31474244u) // "DBG1"
@@ -163,7 +170,11 @@ typedef struct
 	uint32_t hostStatusSize;
 } DsrHeader;
 
-#define DSL_MAGIC         (0x344C5344u) // "DSL4"
+#define DSL_MAGIC         (0x354C5344u) // "DSL5"
+
+// DslInfo.features, what the user has turned on in Rosalina.
+#define DSL_FEATURE_INPUT (1u<<0) // Remote input. Needs the Wi-Fi connection all the time, so it includes the next one.
+#define DSL_FEATURE_WIFI  (1u<<1) // Nintendo WFC of DS games over the Wi-Fi chip of the 3DS (WPA2).
 
 // Directly behind DsrHeader. Luma3DS puts the program into the RAM before anything else gets started. It also sets the sizes and the sum, so others (nds-bootstrap) can check and use it.
 typedef struct
@@ -173,6 +184,7 @@ typedef struct
 	uint32_t coreSize;     // The memory from there up to endAddr must be cleared before the first use.
 	uint32_t firmwareSize; // At endAddr. Always 0 now. Older versions of Luma3DS put a copy of the Wi-Fi firmware there.
 	uint32_t sum;          // See dsrCalcSum().
+	uint32_t features;     // See DSL_FEATURE_*. Set by Luma3DS like the sizes.
 } DslInfo;
 
 static inline uint32_t dsrAddSum(uint32_t sum, const uint32_t *ptr, const uint32_t *const end)
