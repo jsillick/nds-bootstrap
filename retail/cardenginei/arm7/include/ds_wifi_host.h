@@ -206,21 +206,12 @@ static void dswCheckLost(void) {
 	dswState = DSW_CONNECTING;
 }
 
-// Debugging: Our part of the core's reports (see DswShared.hostDebug), the same as host.c in Luma3DS. Runs in run().
-static void dswDebugFill(u32* out) {
-	out[3]   = dswFrame | (u32)dswState<<24;
-	out[65]  = (u32)ndsHeader->arm9destination;
-	out[117] = valueBits;
-}
-
 static void dswVBlank(void) {
 	dswFrame++;
 	dswWlVBlank();
 	if (dswState == DSW_CONNECTING || dswState == DSW_RUNNING || dswState == DSW_IDLE) {
 		if (dswWlPatched) dswWlCheck();
 		dswNetCheck();
-		DswShared* shared = dswHeader->shared;
-		if (shared->debugMagic == DSW_DEBUG_MAGIC && shared->hostDebug == NULL) shared->hostDebug = dswDebugFill;
 	}
 
 	if (dswState == DSW_WAITING) {

@@ -8,33 +8,12 @@
 #define DSW_MAGIC         (0x31575344u) // "DSW1"
 #define DSW_MAX_NETWORKS  (3u)
 
-// Values for DswShared.error in addition to the ones of the WiFi code.
-#define DSW_ERR_NO_CONFIG (100u)
-
 typedef struct
 {
 	uint8_t ssid[32];
 	uint8_t pmk[32];
 	uint32_t ssidSize;         // 0 = not used.
 } DswNetwork;
-
-#define DSW_TRACE_SIZE  (32u)
-#define DSW_MAX_TRIES   (6u)
-
-// Test only: What happened in each try to connect.
-typedef struct
-{
-	uint32_t variant;      // Bit 0: Small key command, bit 1: Protocol version 2 instead of 3.
-	uint32_t error;        // 0 while running or connected.
-	uint32_t step;
-	uint32_t rejected[2];  // First 2 commands the chip rejected. Error code<<16 | command.
-	uint32_t numRejected;
-	uint32_t keyMessages;  // Key exchange messages from the router.
-	uint32_t keyFrames;    // Duration of the key exchange.
-	uint32_t dataPackets;  // Received after it.
-	uint32_t dhcpState;    // 0: No offer, 1: Waiting for the confirmation, 2: Got an address.
-	uint32_t options;      // Firmware options before we change them.
-} DswTry;
 
 typedef struct
 {
@@ -50,52 +29,14 @@ typedef struct
 	volatile uint32_t connected;
 	volatile uint8_t ip[4];
 
-	// Debugging.
-	volatile uint32_t step;          // See WifiStep.
-	volatile uint32_t bootStep;
-	volatile uint32_t error;         // Last error and the step it happened in.
-	volatile uint32_t errorStep;
-	volatile uint32_t failures;
-	volatile uint32_t disconnectReason;
-	volatile uint32_t rejectedCmd;
-	volatile uint32_t chipId;
-	volatile uint32_t badCmd;        // Last SDIO command that failed and its status.
-	volatile uint32_t badStatus;
-	volatile uint32_t frames;
-	volatile uint32_t connectFrames; // How long the last connection took.
-	volatile uint32_t lines;         // Time used by the last call in scanlines (63.6 us each).
-	volatile uint32_t maxLines;      // The host may reset this.
-	volatile uint32_t stackUsed;
-
-	// The first failure of all tries with the SDIO commands before it. No data, so it can't contain any keys.
-	volatile uint32_t firstError;
-	volatile uint32_t firstStep;     // step<<8 | bootStep.
-	volatile uint32_t ram[8];        // Parts of the chip's RAM after turning it on and before the start. See ar6k_boot.c.
-	volatile uint32_t stubResult;
-	volatile uint32_t numTries;
-	volatile DswTry tries[DSW_MAX_TRIES]; // The last one stays at the end if there are more.
-	volatile uint32_t blockFrames;   // How long the part took that can't be interrupted.
-	volatile uint32_t traceCount;    // Number of commands. The last one is at (traceCount - 1) % DSW_TRACE_SIZE.
-	struct
-	{
-		uint32_t cmd, arg, resp, status;
-	} trace[DSW_TRACE_SIZE];
-	volatile uint32_t burst[8];      // How often 0, 1, ... 7 or more packets were waiting at once.
-
-	// Time used in all key exchanges together in scanlines. Only set on the ARM7.
-	volatile uint32_t keyLines;
+	volatile uint32_t failures;      // Failed tries to connect, never reset. The host gives up after some.
+	volatile uint32_t frames;        // Counted by the core, see DSW_RUN().
 
 	// Nintendo Wi-Fi Connection of the game over our connection (see game_wm.c). Set in the first run(). The host calls
 	// netCheck() once per frame and after each run(), never while run() is running. It works in interrupt handlers and
 	// returns quickly.
 	volatile uint32_t netMagic;
 	void (*netCheck)(void);
-	volatile uint32_t net[8];        // Debugging, see GnStat in game_wm.c.
-
-	// Debugging: The core sends reports over the network once a second (see gameNetDebugTick()). If debugMagic is
-	// DSW_DEBUG_MAGIC, the host may set hostDebug to add its own part (words 16-117, see host.c).
-	volatile uint32_t debugMagic;
-	void (*volatile hostDebug)(uint32_t *out);
 
 	// The core only connects while the game uses Nintendo WFC. Set by the host at any time: Not 0: Disconnect (if
 	// connected) and wait, without using the Wi-Fi chip. Set it before the first run().
@@ -104,8 +45,6 @@ typedef struct
 	// may clear it after giving up.
 	volatile uint32_t netWanted;
 } DswShared;
-
-#define DSW_DEBUG_MAGIC   (0x31474244u) // "DBG1"
 
 #define DSW_NET_MAGIC     (0x3154454Eu) // "NET1"
 

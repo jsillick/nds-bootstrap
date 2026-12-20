@@ -3,19 +3,12 @@
 // being asked and show an error if that fails. All versions of the game's wireless library (WM) talk to the radio
 // driver (WL) through a single function. We replace it and answer everything ourselves as if there were no other DS.
 
-#define DSW_WL_LOG 40
-
 typedef u32 (*DswQueueFunc)(void* queue, void* msg, u32 block);
 
 static struct {
 	u32 entry;      // Address of the replaced function.
-	u32 calls;
-	u32 scans;
-	u32 patches;
-	u32 vram;       // Seen VRAMSTAT values.
 	u16 state;      // WL station state: 0x10 idle, 0x20 class 1, 0x40 parent.
 	u16 mode;
-	u16 lastCmd[DSW_WL_LOG];
 } dswWl;
 
 static DswQueueFunc dswWlSend, dswWlReceive;
@@ -36,7 +29,6 @@ static u32 dswWlBeaconTime;
 __attribute__((target("arm"), noinline, used)) static u16* dswWlRequest(u16* msg) {
 	u16* answer = msg + 8 + msg[7];
 	u32 delay = 0;
-	dswWl.lastCmd[dswWl.calls++ % DSW_WL_LOG] = msg[6];
 
 	answer[2] = 0; // Success.
 	switch (msg[6]) {
@@ -45,7 +37,6 @@ __attribute__((target("arm"), noinline, used)) static u16* dswWlRequest(u16* msg
 			break;
 		case 0x002: // MLME_Scan
 			answer[4] = 0; // Nothing found.
-			dswWl.scans++;
 			delay = msg[37] / 16 + 2; // Max. time per channel.
 			break;
 		case 0x003: // MLME_Join
@@ -191,7 +182,6 @@ static bool dswWlPatchAt(u32* p) {
 	entry[2] = (u32)dswWlRequest;
 	leaveCriticalSection(lock);
 	dswWl.entry = (u32)entry;
-	dswWl.patches++;
 	return true;
 }
 
@@ -246,7 +236,6 @@ static void dswWlPatch(void) {
 // In case the game has loaded the original code again. The function is at the start of the code.
 static void dswWlCheck(void) {
 	const u8 stat = REG_VRAMSTAT;
-	dswWl.vram |= 1 << (stat & 3);
 	if (stat != dswWlVramStat) {
 		dswWlVramStat = stat;
 		dswWlVramChecked = false;
