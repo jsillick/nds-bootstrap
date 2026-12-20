@@ -275,6 +275,8 @@ Written by Darkain.
 Modified by Chishm:
  * Added STMIA clear mem loop
 --------------------------------------------------------------------------*/
+static bool hasDsWifi = false; // Luma3DS left its Wi-Fi core for DS games in the extra RAM.
+
 static void resetMemory_ARM7(void) {
 	int i, reg;
 
@@ -342,6 +344,7 @@ static void resetMemory_ARM7(void) {
 	if (consoleModel > 0) {
 		extern u32 findDsWifi(void);
 		const u32 dsWifiSize = (consoleModel >= 2) ? findDsWifi() : 0;
+		hasDsWifi = (dsWifiSize != 0);
 		dma_twlFill32(0, 0, (u32*)0x0D000000, DS_WIFI_LOCATION - 0x0D000000);		// clear extra RAM - except the Wi-Fi core
 		dma_twlFill32(0, 0, (u32*)(DS_WIFI_LOCATION + dsWifiSize), DS_WIFI_SIZE - dsWifiSize);
 	}
@@ -2398,7 +2401,7 @@ int arm7_main(void) {
 			ltdModuleParams,
 			1,
 			usesCloneboot,
-			buttonsRemapped() || consoleModel >= 2, // Modern Wi-Fi (ds_wifi_host.h) needs the key patches
+			buttonsRemapped() || hasDsWifi, // Modern Wi-Fi (ds_wifi_host.h) needs the key patches
 			ROMinRAM,
 			saveFileCluster,
 			saveSize

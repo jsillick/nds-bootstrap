@@ -36,6 +36,7 @@
 #include "my_sdmmc.h"
 #include "my_fat.h"
 #include "locations.h"
+#include "ds_wifi.h"
 #include "module_params.h"
 #include "unpatched_funcs.h"
 #include "debug_file.h"
@@ -391,7 +392,8 @@ void restoreSdBakData(void) {
 }*/
 #else
 bool buttonsRemapped(void) {
-	if (consoleModel >= 2) return true; // Modern Wi-Fi (ds_wifi_host.h) runs when the game reads its buttons.
+	// Modern Wi-Fi (ds_wifi_host.h) runs when the game reads its buttons, but only if Luma3DS left its core here.
+	if (consoleModel >= 2 && *(vu32*)DS_WIFI_LOCATION == DSW_MAGIC) return true;
 	for (int i = 0; i < 12; i++) {
 		if (remappedKeys[i] != i) {
 			return true;
