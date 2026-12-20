@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Modern Wi-Fi (WPA2) for Nintendo WFC of DS games on the 3DS. Luma3DS (https://github.com/jsillick/Luma3DS) puts a Wi-Fi
+// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS games on the 3DS. Luma3DS (https://github.com/jsillick/Luma3DS) puts a Wi-Fi
 // core into the extra RAM of the 3DS before we get started if its option "DS games: modern Wi-Fi" is on (see ds_wifi.c of
 // the bootloader). It drives the Wi-Fi chip of the 3DS with the networks of System Settings and answers the game's
 // requests for Nintendo WFC (game_wm.c in Luma3DS). We only give it time: once per frame when the game reads its buttons,
@@ -53,7 +53,7 @@ static void dswReadNvram(u32 addr, u8* dst, u32 size) {
 	*dst = dswSpi(0);
 }
 
-// Network settings of the console. 3 slots with the name and the finished WPA2 key.
+// Network settings of the console. 3 slots with the name and the finished WPA or WPA2 key. 4-7: WPA/WPA2 with TKIP/AES.
 static void dswLoadNetworks(DswShared* shared) {
 	const u16 spiBak = REG_SPICNT;
 
@@ -69,7 +69,7 @@ static void dswLoadNetworks(DswShared* shared) {
 		dswReadNvram(settings - 0x400 - (3 - i) * 0x200, slot, 0x200);
 
 		const u32 ssidSize = *(u16*)(slot + 0xE8);
-		if (slot[0xE7] != 0xFF && ssidSize > 0 && ssidSize <= 32 && (slot[0x181] == 5 || slot[0x181] == 7)
+		if (slot[0xE7] != 0xFF && ssidSize > 0 && ssidSize <= 32 && slot[0x181] >= 4 && slot[0x181] <= 7
 		&& swiCRC16(0, slot, 0xFE) == *(u16*)(slot + 0xFE) && swiCRC16(0, slot + 0x100, 0xFE) == *(u16*)(slot + 0x1FE)) {
 			tonccpy(shared->networks[i].ssid, slot + 0x40, 32);
 			tonccpy(shared->networks[i].pmk, slot + 0x100, 32);
