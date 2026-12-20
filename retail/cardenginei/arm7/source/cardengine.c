@@ -391,6 +391,7 @@ void restoreSdBakData(void) {
 }*/
 #else
 bool buttonsRemapped(void) {
+	if (consoleModel >= 2) return true; // Modern Wi-Fi (ds_wifi_host.h) runs when the game reads its buttons.
 	for (int i = 0; i < 12; i++) {
 		if (remappedKeys[i] != i) {
 			return true;
@@ -1820,7 +1821,14 @@ void myIrqHandlerFIFO(void) {
 }
 
 
+#ifndef TWLSDK
+#include "ds_wifi_host.h"
+#endif
+
 void myIrqHandlerVBlank(void) {
+#ifndef TWLSDK
+  dswVBlank();
+#endif
   while (1) {
 	#ifdef DEBUG		
 	nocashMessage("myIrqHandlerVBlank");
@@ -2226,6 +2234,9 @@ static inline void applyKeyRemap(u16* keyInput, u16* extKeyInput, const u8 remap
 }
 
 void patchKeyInputs(u16* extKeyInputDst, u16 extKeyInput) {
+#ifndef TWLSDK
+	dswKeys();
+#endif
 	u16 keyInput = *(u16*)0x04000130;
 	const u16 keyInputBak = keyInput;
 	const u16 extKeyInputBak = extKeyInput;

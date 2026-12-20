@@ -340,7 +340,10 @@ static void resetMemory_ARM7(void) {
 	toncset32((u32*)0x02FFFDFC, 0, 1);		// clear TWLCFG address
 	dma_twlFill32(0, 0, (u32*)0x02FFFE00, 0x200);		// clear part of EWRAM: header
 	if (consoleModel > 0) {
-		dma_twlFill32(0, 0, (u32*)0x0D000000, 0x1000000);		// clear extra RAM
+		extern u32 findDsWifi(void);
+		const u32 dsWifiSize = (consoleModel >= 2) ? findDsWifi() : 0;
+		dma_twlFill32(0, 0, (u32*)0x0D000000, DS_WIFI_LOCATION - 0x0D000000);		// clear extra RAM - except the Wi-Fi core
+		dma_twlFill32(0, 0, (u32*)(DS_WIFI_LOCATION + dsWifiSize), DS_WIFI_SIZE - dsWifiSize);
 	}
 	REG_IE = 0;
 	REG_IF = ~0;
@@ -880,7 +883,11 @@ bool romLocationAdjust(const tNDSHeader* ndsHeader, const bool laterSdk, const b
 	} else if (*romLocation == 0x0D000000-blockSize) {
 		*romLocation += blockSize;
 	}
-	if (*romLocation == (consoleModel > 0 ? 0x0E000000 : 0x0D000000)) {
+	u32 romLocationEnd = (consoleModel > 0 ? 0x0E000000 : 0x0D000000);
+	if (consoleModel >= 2 && !dsiModeConfirmed) {
+		romLocationEnd = DS_WIFI_LOCATION;
+	}
+	if (*romLocation == romLocationEnd) {
 		*romLocation = sharedWramEnabled ? 0x036F8000 : 0x03700000;
 	}
 	return (*romLocation != romLocationOld);
@@ -911,6 +918,9 @@ static bool isROMLoadableInRAM(const tDSiHeader* dsiHeader, const tNDSHeader* nd
 		u32 romSizeLimit = (dsiModeConfirmed ? 0x00800000 : retail_CACHE_ADRESS_SIZE);
 		if (consoleModel > 0) {
 			romSizeLimit += 0x01000000;
+		}
+		if (consoleModel >= 2 && !dsiModeConfirmed) {
+			romSizeLimit -= DS_WIFI_SIZE; // See romLocationAdjust()
 		}
 		const bool nandSave = (romTid[0] == 'U');
 		if (nandSave) {
@@ -2388,7 +2398,7 @@ int arm7_main(void) {
 			ltdModuleParams,
 			1,
 			usesCloneboot,
-			buttonsRemapped(),
+			buttonsRemapped() || consoleModel >= 2, // Modern Wi-Fi (ds_wifi_host.h) needs the key patches
 			ROMinRAM,
 			saveFileCluster,
 			saveSize
