@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Modern Wi-Fi (WPA2) for Nintendo WFC of DS games. Luma3DS (https://github.com/jsillick/Luma3DS) puts the program for it
-// ("core") into the extra RAM of the 3DS before we get started, if its option "DS games: modern Wi-Fi" is on. In DS mode
-// the card engine uses it (ds_wifi_host.h). Here we only make sure it survives clearing the RAM.
+// Modern Wi-Fi (WPA2) for Nintendo WFC of DS games. In DS mode the card engine runs a program for it ("core", see
+// ds_wifi_host.h), which comes from:
+// - 3DS: Luma3DS (https://github.com/jsillick/Luma3DS) puts it into the extra RAM before we get started, if its option
+//   "DS games: modern Wi-Fi" is on. Here we only make sure it survives clearing the RAM.
+// - DSi: our own copy (twl_wifi), which the loader puts at DS_WIFI_BUFFERED_LOCATION if MODERN_WIFI is on in
+//   nds-bootstrap.ini. Here we move it to DS_WIFI_LOCATION_DSI, which the ROM cache then skips.
 #include <string.h>
 #include <nds/ndstypes.h>
 #include <nds/memory.h>
@@ -10,21 +13,34 @@
 #include "tonccpy.h"
 #include "../../../cardenginei/arm7/include/ds_wifi.h"
 
-#define core ((const DswHeader*)DS_WIFI_LOCATION)
-
-static bool isIntact(void) {
+static bool isIntact(const DswHeader* core, const u32 addr) {
 	const DslInfo* info = (const DslInfo*)(core + 1);
-	return core->magic == DSW_MAGIC && core->startAddr == DS_WIFI_LOCATION
-		&& core->endAddr > DS_WIFI_LOCATION && core->endAddr <= DS_WIFI_LOCATION + DS_WIFI_SIZE && (core->endAddr & 3) == 0
-		&& info->magic == DSL_MAGIC && info->coreSize <= core->endAddr - DS_WIFI_LOCATION
+	return core->magic == DSW_MAGIC && core->startAddr == addr
+		&& core->endAddr > addr && core->endAddr <= addr + DS_WIFI_SIZE && (core->endAddr & 3) == 0
+		&& info->magic == DSL_MAGIC && info->coreSize <= core->endAddr - addr && info->coreSize <= DS_WIFI_BUFFERED_SIZE
 		&& dswCalcSum(core) == info->sum;
 }
 
-// Returns how much of the RAM from DS_WIFI_LOCATION must not be cleared.
+// 3DS: Returns how much of the RAM from DS_WIFI_LOCATION must not be cleared.
 u32 findDsWifi(void) {
-	if (!isIntact()) return 0;
+	const DswHeader* core = (const DswHeader*)DS_WIFI_LOCATION;
+	if (!isIntact(core, DS_WIFI_LOCATION)) return 0;
 
 	const DslInfo* info = (const DslInfo*)(core + 1);
 	toncset((u8*)core + info->coreSize, 0, core->endAddr - DS_WIFI_LOCATION - info->coreSize);
 	return (core->endAddr - DS_WIFI_LOCATION + 31) & ~31;
+}
+
+// DSi: Only for DS mode. Returns whether the core is in place.
+bool loadDsWifiDsi(const bool use) {
+	const DswHeader* buffered = (const DswHeader*)DS_WIFI_BUFFERED_LOCATION;
+	bool res = false;
+	if (use && isIntact(buffered, DS_WIFI_LOCATION_DSI)) {
+		const DslInfo* info = (const DslInfo*)(buffered + 1);
+		tonccpy((u8*)DS_WIFI_LOCATION_DSI, buffered, info->coreSize);
+		toncset((u8*)DS_WIFI_LOCATION_DSI + info->coreSize, 0, buffered->endAddr - DS_WIFI_LOCATION_DSI - info->coreSize);
+		res = isIntact((const DswHeader*)DS_WIFI_LOCATION_DSI, DS_WIFI_LOCATION_DSI);
+	}
+	toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, DS_WIFI_BUFFERED_SIZE);
+	return res;
 }

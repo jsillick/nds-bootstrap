@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS games on the 3DS. Luma3DS (https://github.com/jsillick/Luma3DS) puts a Wi-Fi
-// core into the extra RAM of the 3DS before we get started if its option "DS games: modern Wi-Fi" is on (see ds_wifi.c of
-// the bootloader). It drives the Wi-Fi chip of the 3DS with the networks of System Settings and answers the game's
+// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS games on the 3DS and DSi. On the 3DS Luma3DS
+// (https://github.com/jsillick/Luma3DS) puts a Wi-Fi core into the extra RAM before we get started if its option "DS games:
+// modern Wi-Fi" is on. On the DSi the bootloader puts our own copy (twl_wifi) there if MODERN_WIFI is on in
+// nds-bootstrap.ini (see ds_wifi.c of the bootloader). It drives the Wi-Fi chip with the networks of System Settings and answers the game's
 // requests for Nintendo WFC (game_wm.c in Luma3DS). We only give it time: once per frame when the game reads its buttons,
 // and in the VBlank if the game doesn't do that often enough. The core stays offline until the game uses Nintendo WFC.
 // Only DS mode: DSi-enhanced games have WPA2 themselves in DSi mode.
 // Part of cardengine.c because it needs its SD card state.
 #include "ds_wifi.h"
 
-// Extra RAM of the 3DS. dev_CACHE_ADRESS_SIZE is small enough for the ROM cache to end before this.
-#define DSW_CORE_ADDR       DS_WIFI_LOCATION
-#define DSW_CORE_END        (DS_WIFI_LOCATION + DS_WIFI_SIZE)
+// 3DS: dev_CACHE_ADRESS_SIZE is small enough for the ROM cache to end before this. DSi: The ROM cache skips it.
+#define DSW_CORE_ADDR       (consoleModel > 0 ? DS_WIFI_LOCATION : DS_WIFI_LOCATION_DSI)
+#define DSW_CORE_END        (DSW_CORE_ADDR + DS_WIFI_SIZE)
 #define DSW_START_FRAME     300 // The game has finished its startup checks by then.
 #define DSW_CONNECT_LINES   200 // Of 263. The rest is for the game.
 #define DSW_CONNECT_FRAMES  900
@@ -112,13 +113,16 @@ static bool dswPrepare(void) {
 
 // Does the game or nds-bootstrap need our memory?
 static bool dswMemoryUsed(void) {
-	if (consoleModel < 2) return true; // Only the 3DS has it.
+	if (consoleModel == 1) return true; // Not for the DSi with more RAM.
 
 	// Small games are completely in RAM. The bootloader leaves our memory free, but better make sure.
 	for (u32 i = 0; i < romMapLines; i++) {
 		if (romMap[i][1] < DSW_CORE_END && romMap[i][2] > DSW_CORE_ADDR) return true;
 	}
 	if (valueBits & ROMinRAM) return false; // There is no ROM cache.
+	// On the DSi the ROM cache always skips us when we are there (romLocationAdjust() of the bootloader). The table that
+	// the game doesn't use can still hold the blocks of an earlier start, which used our memory.
+	if (consoleModel == 0) return false;
 
 	// The start address of each block of the ROM cache. Which table is used depends on the game.
 	for (int i = 0; i < 0x2000 / 4; i++) {

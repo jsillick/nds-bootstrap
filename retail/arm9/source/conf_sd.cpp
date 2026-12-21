@@ -23,6 +23,7 @@
 #include "lzx.h"
 #include "text.h"
 #include "tonccpy.h"
+#include "../../cardenginei/arm7/include/ds_wifi.h"
 #include "hex.h"
 #include "cardengine_header_arm7.h"
 #include "cheat_engine.h"
@@ -552,6 +553,9 @@ static void load_conf(configuration* conf, const char* fn) {
 
 	// Sound/Mic frequency
 	conf->soundFreq = (bool)strtol(config_file.fetch("NDS-BOOTSTRAP", "SOUND_FREQ", "0").c_str(), NULL, 0);
+
+	// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS games on the DSi. The 3DS gets it from Luma3DS.
+	conf->modernWifi = (bool)strtol(config_file.fetch("NDS-BOOTSTRAP", "MODERN_WIFI", "0").c_str(), NULL, 0);
 
 	// DS Phat colors
 	conf->phatColors = (bool)strtol(config_file.fetch("NDS-BOOTSTRAP", "PHAT_COLORS", "0").c_str(), NULL, 0);
@@ -1568,6 +1572,27 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 			fseek(twlCfgFile, 0x88, SEEK_SET);
 			fread((void*)0x02000400, 1, 0x128, twlCfgFile);
 			fclose(twlCfgFile);
+		}
+
+		// Modern Wi-Fi for DS mode on the DSi. The bootloader moves it into place (ds_wifi.c).
+		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, 0x20);
+		if (conf->modernWifi && conf->consoleModel == 0 && !conf->isDSiWare) {
+			FILE* dswFile = fopen("nitro:/twl_wifi.bin", "rb");
+			if (dswFile) {
+				fseek(dswFile, 0, SEEK_END);
+				const u32 size = ftell(dswFile);
+				fseek(dswFile, 0, SEEK_SET);
+				DswHeader* core = (DswHeader*)DS_WIFI_BUFFERED_LOCATION;
+				if (size > sizeof(DswHeader) + sizeof(DslInfo) && size <= DS_WIFI_BUFFERED_SIZE && fread(core, 1, size, dswFile) == size) {
+					// Like Luma3DS does on the 3DS (see ds_wifi.h).
+					DslInfo* info = (DslInfo*)(core + 1);
+					info->coreSize = (size + 3) & ~3;
+					info->sum = dswCalcSum(core);
+				} else {
+					toncset(core, 0, 0x20);
+				}
+				fclose(dswFile);
+			}
 		}
 
 		if (!conf->isDSiWare || (conf->valueBits4 & BIT(0))) {

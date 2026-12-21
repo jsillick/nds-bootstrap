@@ -275,7 +275,7 @@ Written by Darkain.
 Modified by Chishm:
  * Added STMIA clear mem loop
 --------------------------------------------------------------------------*/
-static bool hasDsWifi = false; // Luma3DS left its Wi-Fi core for DS games in the extra RAM.
+static bool hasDsWifi = false; // The Wi-Fi core for DS games is in place (ds_wifi.c).
 
 static void resetMemory_ARM7(void) {
 	int i, reg;
@@ -885,6 +885,8 @@ bool romLocationAdjust(const tNDSHeader* ndsHeader, const bool laterSdk, const b
 		*romLocation += 0x20000;
 	} else if (*romLocation == 0x0D000000-blockSize) {
 		*romLocation += blockSize;
+	} else if (*romLocation == DS_WIFI_LOCATION_DSI && consoleModel == 0 && hasDsWifi) {
+		*romLocation += DS_WIFI_SKIP_DSI;
 	}
 	u32 romLocationEnd = (consoleModel > 0 ? 0x0E000000 : 0x0D000000);
 	if (consoleModel >= 2 && !dsiModeConfirmed) {
@@ -924,6 +926,8 @@ static bool isROMLoadableInRAM(const tDSiHeader* dsiHeader, const tNDSHeader* nd
 		}
 		if (consoleModel >= 2 && !dsiModeConfirmed) {
 			romSizeLimit -= DS_WIFI_SIZE; // See romLocationAdjust()
+		} else if (consoleModel == 0 && hasDsWifi) {
+			romSizeLimit -= DS_WIFI_SKIP_DSI;
 		}
 		const bool nandSave = (romTid[0] == 'U');
 		if (nandSave) {
@@ -1737,6 +1741,10 @@ int arm7_main(void) {
 		dsiModeConfirmed = dsiMode;
 	} else {
 		dsiModeConfirmed = dsiMode && ROMsupportsDsiMode(&dsiHeaderTemp.ndshdr);
+	}
+	if (consoleModel == 0) {
+		extern bool loadDsWifiDsi(const bool use);
+		hasDsWifi = loadDsWifiDsi(!dsiModeConfirmed);
 	}
 	const char* romTid = getRomTid(&dsiHeaderTemp.ndshdr);
 	if (!isDSiWare || dsiWareAsSlot1) {
