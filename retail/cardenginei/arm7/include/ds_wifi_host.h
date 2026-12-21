@@ -120,6 +120,9 @@ static bool dswMemoryUsed(void) {
 		if (romMap[i][1] < DSW_CORE_END && romMap[i][2] > DSW_CORE_ADDR) return true;
 	}
 	if (valueBits & ROMinRAM) return false; // There is no ROM cache.
+	// On the DSi the ROM cache always skips us when we are there (romLocationAdjust() of the bootloader). The table that
+	// the game doesn't use can still hold the blocks of an earlier start, which used our memory.
+	if (consoleModel == 0) return false;
 
 	// The start address of each block of the ROM cache. Which table is used depends on the game.
 	for (int i = 0; i < 0x2000 / 4; i++) {
