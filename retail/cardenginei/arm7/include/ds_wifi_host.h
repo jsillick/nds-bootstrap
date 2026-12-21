@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS games on the 3DS and DSi. On the 3DS Luma3DS
-// (https://github.com/jsillick/Luma3DS) puts a Wi-Fi core (https://github.com/jsillick/twl_wifi) into the extra RAM before
+// (https://github.com/jsillick/Luma3DS) puts a Wi-Fi core (https://github.com/jsillick/gen4-modern-wifi) into the extra RAM before
 // we get started if sd:/_nds/twl_wifi/3ds.bin is there. On the DSi the bootloader puts sd:/_nds/twl_wifi/dsi.bin there
 // (see ds_wifi.c of the bootloader). It drives the Wi-Fi chip with the networks of System Settings and answers the game's
 // requests for Nintendo WFC (game_wm.c in twl_wifi). We only give it time: once per frame when the game reads its buttons,
