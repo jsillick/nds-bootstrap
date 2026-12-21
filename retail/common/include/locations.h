@@ -206,8 +206,12 @@
 #define dev_CACHE_ADRESS_START_TWLSDK_SMALL 0x0DFE0000
 
 #define dev_CACHE_ADRESS_SIZE                 0x1B60000 // Ends before the Wi-Fi core (see ds_wifi_host.h)
-#define DS_WIFI_LOCATION                      0x0DFCC000 // 3DS only, DS mode. Up to the end of the RAM
+#define DS_WIFI_LOCATION                      0x0DFCC000 // 3DS, DS mode. Up to the end of the RAM
 #define DS_WIFI_SIZE                          0x34000
+#define DS_WIFI_LOCATION_DSI                  0x0CF98000 // DSi, DS mode. In the ROM cache, which skips it (romLocationAdjust())
+#define DS_WIFI_SKIP_DSI                      0x38000    // DS_WIFI_SIZE, but keeps 32 KB cache blocks aligned
+#define DS_WIFI_BUFFERED_LOCATION             0x026C4000 // DSi: the loader puts the core here for the bootloader
+#define DS_WIFI_BUFFERED_SIZE                 0x1C000
 #define dev_CACHE_ADRESS_SIZE_DSIMODE         0x17FF000
 #define dev_CACHE_ADRESS_SIZE_TWLSDK          0x1000000
 #define dev_CACHE_ADRESS_SIZE_TWLSDK_CHEAT    (dev_CACHE_ADRESS_SIZE_TWLSDK - CHEAT_ENGINE_TWLSDK_RESERVED_SIZE)

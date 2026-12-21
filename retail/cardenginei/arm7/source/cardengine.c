@@ -392,8 +392,8 @@ void restoreSdBakData(void) {
 }*/
 #else
 bool buttonsRemapped(void) {
-	// Modern Wi-Fi (ds_wifi_host.h) runs when the game reads its buttons, but only if Luma3DS left its core here.
-	if (consoleModel >= 2 && *(vu32*)DS_WIFI_LOCATION == DSW_MAGIC) return true;
+	// Modern Wi-Fi (ds_wifi_host.h) runs when the game reads its buttons, but only if its core is there.
+	if (consoleModel != 1 && *(vu32*)(consoleModel > 0 ? DS_WIFI_LOCATION : DS_WIFI_LOCATION_DSI) == DSW_MAGIC) return true;
 	for (int i = 0; i < 12; i++) {
 		if (remappedKeys[i] != i) {
 			return true;
