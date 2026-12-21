@@ -108,7 +108,7 @@ arm9/$(TARGET).elf:	bootloader bootloader2 bootloaderi bootloaderi2 preLoadSetti
 # Modern Wi-Fi for DS games on the DSi (see bootloaderi/source/arm7/ds_wifi.c). A copy of twl_wifi of Luma3DS
 # (https://github.com/jsillick/Luma3DS), built for DS_WIFI_LOCATION_DSI and DS_WIFI_SIZE of locations.h.
 twl_wifi:
-	@$(MAKE) -C twl_wifi ADDRESS=0x0CF98000 LIMIT=0x0CFCC000 HOST_NAME="Nintendo DSi" BUILD=build_dsi OUT=$(CURDIR)/$(NITRODATA)
+	@$(MAKE) -C twl_wifi ADDRESS=0x0CF98000 LIMIT=0x0CFCC000 HOST_NAME="Nintendo DSi" STACK=0x0CFCC000 BUILD=build_dsi OUT=$(CURDIR)/$(NITRODATA)
 
 #---------------------------------------------------------------------------------		
 bootloader: cardengine_arm7 cardengine_arm7_ace3dsp cardengine_arm7_music cardengine_arm9_igm cardengine_arm9_igm_extmem cardengine_arm9 cardengine_arm9_32 cardengine_arm9_start cardengine_arm9_start_foto cardengine_arm9_alt cardengine_arm9_alt_gsdd cardengine_arm9_alt2 cardengine_arm9_alt3 cardengine_arm9_extmem cardengine_arm9_extmem_gsdd cardengine_arm9_extmem_start cardengine_arm9_extmem_foto cardengine_arm9_dldipatcher cardengine_arm9_slot2heap

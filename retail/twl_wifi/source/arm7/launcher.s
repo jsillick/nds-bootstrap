@@ -6,7 +6,7 @@
     .arm
 
 #define IPCSYNC     0x04000180
-#define ARM7_STACK  0x0DFFE000
+#define ARM7_STACK  STACK         @ From the Makefile
 #define ARM7_MEM    0x0380F600 @ Nintendo's last code was at both. DS games don't expect anything there.
 #define ARM9_MEM    0x023FEE00
 

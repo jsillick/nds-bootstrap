@@ -11,6 +11,8 @@ OUT		:=	bin
 
 # DHCP host name: the same as the system's.
 HOST_NAME	?=	Nintendo 3DS
+# Only for starting without nds-bootstrap (launcher.s).
+STACK		?=	0x0DFFE000
 
 CFLAGS	:=	-g -O2 -DNDEBUG -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fomit-frame-pointer \
 			-ffunction-sections -fdata-sections -Iinclude -DHOST_NAME='"$(HOST_NAME)"'
@@ -53,6 +55,6 @@ $(BUILD)/arm7/%.c.o: source/%.c
 $(BUILD)/arm7/%.s.o: source/%.s
 	@mkdir -p $(@D)
 	@echo $(notdir $<)
-	@$(CC) $(ARM7) -x assembler-with-cpp -Iinclude -c $< -o $@
+	@$(CC) $(ARM7) -x assembler-with-cpp -Iinclude -DSTACK=$(STACK) -c $< -o $@
 
 -include $(ARM7_OBJ:.o=.d)

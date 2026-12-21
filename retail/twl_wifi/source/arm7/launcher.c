@@ -45,6 +45,7 @@ void launcherArm7(void);
 void launcherArm9(void);
 void launcherReset(void);
 void launcherKeysThumb(void);
+u32 launcherMain(u32 *const newExt, const u32 ext, const u32 flags);
 extern vu16 launcherKeysThumbPop[];
 extern u32 __run_start__[], __data_end__[], __run_end__[]; // See linker_arm7.ld.
 
@@ -66,7 +67,8 @@ static bool g_keysWritten = false;
 __attribute__((section(".info"), used)) DslInfo g_info =
 {
 	.magic = DSL_MAGIC,
-	.boot  = (u32)launcherBoot
+	.boot  = (u32)launcherBoot,
+	.start = (u32)launcherMain
 };
 
 static u32 calcSum(void)

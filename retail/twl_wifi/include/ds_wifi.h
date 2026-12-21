@@ -84,6 +84,11 @@ typedef struct
 	uint32_t boot;         // See ds_wifi_twl.h. Subtract startAddr for the offset in the program.
 	uint32_t coreSize;     // The memory from there up to endAddr must be cleared before the first use.
 	uint32_t sum;          // See dswCalcSum().
+	// For loaders that start DS games themselves, for example TWiLight Menu++ for cartridges on the DSi: call it on the
+	// ARM7 after the game's ARM7 code and header are in memory and before the game starts, with the stack of the loader:
+	// u32 start(u32 *newExt, u32 ext, u32 flags), see launcherMain() in launcher.c. It returns 1 if we run with the game.
+	// The ARM9 must then keep SCFG_EXT bits 14-15 (the memory above 4 MB) set for the game.
+	uint32_t start;
 } DslInfo;
 
 static inline uint32_t dswAddSum(uint32_t sum, const uint32_t *ptr, const uint32_t *const end)
