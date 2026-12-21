@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Modern Wi-Fi (WPA2) for Nintendo WFC of DS games. In DS mode the card engine runs a program for it ("core", see
-// ds_wifi_host.h), which comes from:
-// - 3DS: Luma3DS (https://github.com/jsillick/Luma3DS) puts it into the extra RAM before we get started, if its option
-//   "DS games: modern Wi-Fi" is on. Here we only make sure it survives clearing the RAM.
-// - DSi: our own copy (twl_wifi), which the loader puts at DS_WIFI_BUFFERED_LOCATION if MODERN_WIFI is on in
-//   nds-bootstrap.ini. Here we move it to DS_WIFI_LOCATION_DSI, which the ROM cache then skips.
+// ds_wifi_host.h, https://github.com/jsillick/twl_wifi), which comes from:
+// - 3DS: Luma3DS (https://github.com/jsillick/Luma3DS) puts it into the extra RAM before we get started, if
+//   sd:/_nds/twl_wifi/3ds.bin is there. Here we only make sure it survives clearing the RAM.
+// - DSi: sd:/_nds/twl_wifi/dsi.bin, which the loader puts at DS_WIFI_BUFFERED_LOCATION if it's there. Here we move it to
+//   DS_WIFI_LOCATION_DSI, which the ROM cache then skips. A file for another console or version of ds_wifi.h is ignored.
 #include <string.h>
 #include <nds/ndstypes.h>
 #include <nds/memory.h>

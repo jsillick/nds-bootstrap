@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Interface between the Wi-Fi core for DS games (its own binary at a fixed address) and whatever hosts it on the DS ARM7:
-// host.c for games that the 3DS starts itself, nds-bootstrap's ds_wifi_host.h for the others.
+// Interface between the Wi-Fi core for DS games (its own binary at a fixed address, sd:/_nds/twl_wifi/3ds.bin or
+// dsi.bin) and whatever hosts it on the DS ARM7: host.c for games that the 3DS starts itself or that a loader starts with
+// DslInfo.start, nds-bootstrap's ds_wifi_host.h for the others. Loaders copy this file.
 #pragma once
 
 #include <stdint.h>
@@ -75,9 +76,12 @@ typedef struct
 	DswShared *shared;
 } DswHeader;
 
-#define DSL_MAGIC         (0x314C5744u) // "DWL1"
+// Also the version of this interface: a loader only takes a binary with its own DSL_MAGIC. Changes to the interface
+// change it, so an old binary and a new loader (or the other way around) don't work together but don't crash either.
+#define DSL_MAGIC         (0x324C5744u) // "DWL2"
 
-// Directly behind DswHeader. Luma3DS puts the program into the RAM before anything else gets started. It also sets the sizes and the sum, so others (nds-bootstrap) can check and use it.
+// Directly behind DswHeader. The binary has 0 in coreSize and sum. Loaders set them after reading it, so that others
+// (nds-bootstrap) can check and use the program in the RAM, for example the one that Luma3DS puts there on the 3DS.
 typedef struct
 {
 	uint32_t magic;
