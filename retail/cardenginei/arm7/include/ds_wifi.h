@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Interface between the Wi-Fi core for DS games (its own binary at a fixed address, sd:/_nds/twl_wifi/3ds.bin or
-// dsi.bin) and whatever hosts it on the DS ARM7: host.c for games that the 3DS starts itself or that a loader starts with
+// Interface between the Wi-Fi core for DS games (its own binary at a fixed address, sd:/_nds/gen4-modern-wifi-3ds.bin or
+// gen4-modern-wifi-dsi.bin) and whatever hosts it on the DS ARM7: host.c for games that the 3DS starts itself or that a loader starts with
 // DslInfo.start, nds-bootstrap's ds_wifi_host.h for the others. Loaders copy this file.
 #pragma once
 

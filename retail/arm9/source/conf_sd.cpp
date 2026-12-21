@@ -1574,7 +1574,7 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 		// Modern Wi-Fi for DS mode on the DSi, if the file is there. The bootloader checks it and moves it into place (ds_wifi.c).
 		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, 0x20);
 		if (conf->consoleModel == 0 && !conf->isDSiWare) {
-			FILE* dswFile = fopen("sd:/_nds/twl_wifi/dsi.bin", "rb");
+			FILE* dswFile = fopen("sd:/_nds/gen4-modern-wifi-dsi.bin", "rb");
 			if (dswFile) {
 				fseek(dswFile, 0, SEEK_END);
 				const u32 size = ftell(dswFile);
