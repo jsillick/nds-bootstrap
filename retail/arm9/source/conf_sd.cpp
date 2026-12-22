@@ -554,9 +554,6 @@ static void load_conf(configuration* conf, const char* fn) {
 	// Sound/Mic frequency
 	conf->soundFreq = (bool)strtol(config_file.fetch("NDS-BOOTSTRAP", "SOUND_FREQ", "0").c_str(), NULL, 0);
 
-	// Modern Wi-Fi (WPA/WPA2) for Nintendo WFC of DS games on the DSi. The 3DS gets it from Luma3DS.
-	conf->modernWifi = (bool)strtol(config_file.fetch("NDS-BOOTSTRAP", "MODERN_WIFI", "0").c_str(), NULL, 0);
-
 	// DS Phat colors
 	conf->phatColors = (bool)strtol(config_file.fetch("NDS-BOOTSTRAP", "PHAT_COLORS", "0").c_str(), NULL, 0);
 
@@ -1574,10 +1571,10 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 			fclose(twlCfgFile);
 		}
 
-		// Modern Wi-Fi for DS mode on the DSi. The bootloader moves it into place (ds_wifi.c).
+		// Modern Wi-Fi for DS mode on the DSi, if the file is there. The bootloader checks it and moves it into place (ds_wifi.c).
 		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, 0x20);
-		if (conf->modernWifi && conf->consoleModel == 0 && !conf->isDSiWare) {
-			FILE* dswFile = fopen("nitro:/twl_wifi.bin", "rb");
+		if (conf->consoleModel == 0 && !conf->isDSiWare) {
+			FILE* dswFile = fopen("sd:/_nds/gen4-modern-wifi-dsi.bin", "rb");
 			if (dswFile) {
 				fseek(dswFile, 0, SEEK_END);
 				const u32 size = ftell(dswFile);

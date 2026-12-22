@@ -80,7 +80,6 @@ typedef struct configuration {
 	bool boostCpu;
 	bool boostVram;
 	bool soundFreq;
-	bool modernWifi;
 	bool forceSleepPatch;
 	bool volumeFix;
 	bool preciseVolumeControl;
