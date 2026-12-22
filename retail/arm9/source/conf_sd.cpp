@@ -24,6 +24,7 @@
 #include "text.h"
 #include "tonccpy.h"
 #include "../../cardenginei/arm7/include/ds_wifi.h"
+#include "../../cardenginei/arm7/include/ds_wifi_options.h"
 #include "hex.h"
 #include "cardengine_header_arm7.h"
 #include "cheat_engine.h"
@@ -186,6 +187,18 @@ extern void loadApFix(configuration* conf, const char* bootstrapPath, const char
 // extern void loadApFixPostCardRead(configuration* conf, const char* bootstrapPath, const char* romTid, const u16 headerCRC);
 extern void loadMobiclipOffsets(configuration* conf, const char* bootstrapPath, const char* romTid, const u8 romVersion, const u16 headerCRC);
 extern void loadDSi2DSSavePatch(configuration* conf, const char* bootstrapPath, const char* romTid, const u8 romVersion, const u16 headerCRC);
+
+// The options in sd:/_nds/wifi_options.ini, 0 without it (see ds_wifi_options.h).
+static u32 readWifiOptions(void) {
+	FILE* f = fopen("sd:" DSW_OPTIONS_FILE, "rb");
+	if (!f) {
+		return 0;
+	}
+	char text[DSW_OPTIONS_MAX_SIZE];
+	const u32 size = fread(text, 1, sizeof(text), f);
+	fclose(f);
+	return dswParseOptions(text, size);
+}
 
 static int loadCardEngineBinary(const char* cardenginePath, u8* location) {
 	FILE* cebin = fopen(cardenginePath, "rb");
@@ -1571,9 +1584,10 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 			fclose(twlCfgFile);
 		}
 
-		// Modern Wi-Fi for DS mode on the DSi, if the file is there. The bootloader checks it and moves it into place (ds_wifi.c).
+		// Modern Wi-Fi for DS mode on the DSi, if it's on and the file is there. The bootloader checks it and moves it into
+		// place (ds_wifi.c).
 		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, 0x20);
-		if (conf->consoleModel == 0 && !conf->isDSiWare) {
+		if (conf->consoleModel == 0 && !conf->isDSiWare && (readWifiOptions() & DSW_OPT_MODERN_WIFI)) {
 			FILE* dswFile = fopen("sd:/_nds/gen4-modern-wifi-dsi.bin", "rb");
 			if (dswFile) {
 				fseek(dswFile, 0, SEEK_END);
