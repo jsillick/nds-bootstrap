@@ -34,8 +34,8 @@ typedef struct
 	volatile uint32_t frames;        // Counted by the core, see DSW_RUN().
 
 	// Nintendo Wi-Fi Connection of the game over our connection (see game_wm.c). Set in the first run(). The host calls
-	// netCheck() once per frame and after each run(), never while run() is running. It works in interrupt handlers and
-	// returns quickly.
+	// netCheck() once per frame and after each run(), never from inside run(). It works in interrupt handlers, also
+	// while the core runs in the game's spare time (see coIdle() in main.c), and returns quickly.
 	volatile uint32_t netMagic;
 	void (*netCheck)(void);
 
@@ -71,7 +71,8 @@ typedef struct
 	uint32_t startAddr;
 	uint32_t endAddr;
 	// Returns after about the given number of scanlines. Works in interrupt handlers. Call it once per frame or use
-	// DSW_RUN() and tell how many frames have passed since the last call (0 is fine).
+	// DSW_RUN() and tell how many frames have passed since the last call (0 is fine). While connected the core also
+	// runs in the game's spare time, with interrupts on. A call from an interrupt then only counts the frames.
 	void (*run)(uint32_t lines);
 	DswShared *shared;
 } DswHeader;
