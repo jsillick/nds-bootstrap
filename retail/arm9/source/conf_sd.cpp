@@ -25,6 +25,7 @@
 #include "tonccpy.h"
 #include "../../cardenginei/arm7/include/ds_wifi.h"
 #include "../../cardenginei/arm7/include/ds_wifi_options.h"
+#include "../../cardenginei/arm7/include/ds_wifi_module.h"
 #include "hex.h"
 #include "cardengine_header_arm7.h"
 #include "cheat_engine.h"
@@ -198,6 +199,29 @@ static u32 readWifiOptions(void) {
 	const u32 size = fread(text, 1, sizeof(text), f);
 	fclose(f);
 	return dswParseOptions(text, size);
+}
+
+// Puts the option file of slot i (ds_wifi_module.h) at DS_WIFI_BUFFERED_MODULE(i) for the bootloader (ds_wifi.c), ready
+// for its slot. Leaves 0 there if it's missing or can't be used.
+static void loadWifiModule(const u32 i, const bool is3ds) {
+	static const char* const paths[2][DSW_MODULE_COUNT] = {
+		{"sd:/_nds/gen4-modern-wifi-tunnel-dsi.bin", "sd:/_nds/gen4-modern-wifi-input-dsi.bin"},
+		{"sd:/_nds/gen4-modern-wifi-tunnel-3ds.bin", "sd:/_nds/gen4-modern-wifi-input-3ds.bin"},
+	};
+	FILE* file = fopen(paths[is3ds][i], "rb");
+	if (!file) {
+		return;
+	}
+	DswModule* module = (DswModule*)DS_WIFI_BUFFERED_MODULE(i);
+	const u32 size = fread(module, 1, DS_WIFI_BUFFERED_MODULE_SIZE, file);
+	const bool whole = (fgetc(file) == EOF);
+	fclose(file);
+	if (whole && dswModuleFileOk(module, size, is3ds ? DS_WIFI_LOCATION : DS_WIFI_LOCATION_DSI, i)) {
+		module->fileSize = size;
+		module->sum = dswModuleSum(module);
+	} else {
+		toncset(module, 0, sizeof(DswModule));
+	}
 }
 
 static int loadCardEngineBinary(const char* cardenginePath, u8* location) {
@@ -1584,17 +1608,27 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 			fclose(twlCfgFile);
 		}
 
-		// Modern Wi-Fi for DS mode on the DSi, if it's on and the file is there. The bootloader checks it and moves it into
-		// place (ds_wifi.c).
-		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, 0x20);
-		if (conf->consoleModel == 0 && !conf->isDSiWare && (readWifiOptions() & DSW_OPT_MODERN_WIFI)) {
+		// Modern Wi-Fi for DS mode: the options, the core on the DSi (on the 3DS, Luma3DS has put it into place) and the
+		// option files that are on. The bootloader checks them and moves them into place (ds_wifi.c).
+		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, DS_WIFI_BUFFERED_SIZE);
+		const u32 wifiOptions = conf->isDSiWare ? 0 : readWifiOptions();
+		((u32*)DS_WIFI_BUFFERED_OPTIONS)[0] = DS_WIFI_BUFFERED_OPTIONS_MAGIC;
+		((u32*)DS_WIFI_BUFFERED_OPTIONS)[1] = wifiOptions;
+		if ((wifiOptions & DSW_OPT_MODERN_WIFI) && conf->consoleModel != 1) {
+			for (u32 i = 0; i < DSW_MODULE_COUNT; i++) {
+				if (wifiOptions & dswModuleOption(i)) {
+					loadWifiModule(i, conf->consoleModel >= 2);
+				}
+			}
+		}
+		if (conf->consoleModel == 0 && (wifiOptions & DSW_OPT_MODERN_WIFI)) {
 			FILE* dswFile = fopen("sd:/_nds/gen4-modern-wifi-dsi.bin", "rb");
 			if (dswFile) {
 				fseek(dswFile, 0, SEEK_END);
 				const u32 size = ftell(dswFile);
 				fseek(dswFile, 0, SEEK_SET);
 				DswHeader* core = (DswHeader*)DS_WIFI_BUFFERED_LOCATION;
-				if (size > sizeof(DswHeader) + sizeof(DslInfo) && size <= DS_WIFI_BUFFERED_SIZE && fread(core, 1, size, dswFile) == size) {
+				if (size > sizeof(DswHeader) + sizeof(DslInfo) && size <= DS_WIFI_BUFFERED_CORE_SIZE && fread(core, 1, size, dswFile) == size) {
 					// Like Luma3DS does on the 3DS (see ds_wifi.h).
 					DslInfo* info = (DslInfo*)(core + 1);
 					info->coreSize = (size + 3) & ~3;
