@@ -345,7 +345,10 @@ static void resetMemory_ARM7(void) {
 		extern u32 findDsWifi(void);
 		const u32 dsWifiSize = (consoleModel >= 2) ? findDsWifi() : 0;
 		hasDsWifi = (dsWifiSize != 0);
-		dma_twlFill32(0, 0, (u32*)0x0D000000, DS_WIFI_LOCATION - 0x0D000000);		// clear extra RAM - except the Wi-Fi core
+		dma_twlFill32(0, 0, (u32*)0x0D000000, DS_WIFI_AREA - 0x0D000000);		// clear extra RAM - except the Wi-Fi core and its option files
+		if (!hasDsWifi) {
+			dma_twlFill32(0, 0, (u32*)DS_WIFI_AREA, DS_WIFI_MODULES_SIZE);
+		}
 		dma_twlFill32(0, 0, (u32*)(DS_WIFI_LOCATION + dsWifiSize), DS_WIFI_SIZE - dsWifiSize);
 	}
 	REG_IE = 0;
@@ -885,12 +888,12 @@ bool romLocationAdjust(const tNDSHeader* ndsHeader, const bool laterSdk, const b
 		*romLocation += 0x20000;
 	} else if (*romLocation == 0x0D000000-blockSize) {
 		*romLocation += blockSize;
-	} else if (*romLocation == DS_WIFI_LOCATION_DSI && consoleModel == 0 && hasDsWifi) {
+	} else if (*romLocation == DS_WIFI_AREA_DSI && consoleModel == 0 && hasDsWifi) {
 		*romLocation += DS_WIFI_SKIP_DSI;
 	}
 	u32 romLocationEnd = (consoleModel > 0 ? 0x0E000000 : 0x0D000000);
 	if (consoleModel >= 2 && !dsiModeConfirmed) {
-		romLocationEnd = DS_WIFI_LOCATION;
+		romLocationEnd = DS_WIFI_AREA;
 	}
 	if (*romLocation == romLocationEnd) {
 		*romLocation = sharedWramEnabled ? 0x036F8000 : 0x03700000;
@@ -925,7 +928,7 @@ static bool isROMLoadableInRAM(const tDSiHeader* dsiHeader, const tNDSHeader* nd
 			romSizeLimit += 0x01000000;
 		}
 		if (consoleModel >= 2 && !dsiModeConfirmed) {
-			romSizeLimit -= DS_WIFI_SIZE; // See romLocationAdjust()
+			romSizeLimit -= DS_WIFI_MODULES_SIZE + DS_WIFI_SIZE; // See romLocationAdjust()
 		} else if (consoleModel == 0 && hasDsWifi) {
 			romSizeLimit -= DS_WIFI_SKIP_DSI;
 		}

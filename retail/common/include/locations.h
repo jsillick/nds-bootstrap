@@ -208,10 +208,18 @@
 #define dev_CACHE_ADRESS_SIZE                 0x1B60000 // Ends before the Wi-Fi core (see ds_wifi_host.h)
 #define DS_WIFI_LOCATION                      0x0DFCC000 // 3DS, DS mode. Up to the end of the RAM
 #define DS_WIFI_SIZE                          0x34000
+#define DS_WIFI_MODULES_SIZE                  0x40000    // The slots of the option files below the core (ds_wifi_module.h)
+#define DS_WIFI_AREA                          (DS_WIFI_LOCATION - DS_WIFI_MODULES_SIZE)
 #define DS_WIFI_LOCATION_DSI                  0x0CF98000 // DSi, DS mode. In the ROM cache, which skips it (romLocationAdjust())
-#define DS_WIFI_SKIP_DSI                      0x38000    // DS_WIFI_SIZE, but keeps 32 KB cache blocks aligned
-#define DS_WIFI_BUFFERED_LOCATION             0x026C4000 // DSi: the loader puts the core here for the bootloader
-#define DS_WIFI_BUFFERED_SIZE                 0x1C000
+#define DS_WIFI_AREA_DSI                      (DS_WIFI_LOCATION_DSI - DS_WIFI_MODULES_SIZE)
+#define DS_WIFI_SKIP_DSI                      0x78000    // The slots and DS_WIFI_SIZE, but keeps 32 KB cache blocks aligned
+#define DS_WIFI_BUFFERED_LOCATION             0x026C4000 // The loader puts the core (DSi), the option files and the options
+#define DS_WIFI_BUFFERED_SIZE                 0x1C000    // here for the bootloader (ds_wifi.c)
+#define DS_WIFI_BUFFERED_CORE_SIZE            0xE000
+#define DS_WIFI_BUFFERED_MODULE(i)            (DS_WIFI_BUFFERED_LOCATION + DS_WIFI_BUFFERED_CORE_SIZE + (i) * DS_WIFI_BUFFERED_MODULE_SIZE)
+#define DS_WIFI_BUFFERED_MODULE_SIZE          0x6FF8
+#define DS_WIFI_BUFFERED_OPTIONS              (DS_WIFI_BUFFERED_LOCATION + DS_WIFI_BUFFERED_SIZE - 8) // Magic, options
+#define DS_WIFI_BUFFERED_OPTIONS_MAGIC        0x314F5744 // "DWO1"
 #define dev_CACHE_ADRESS_SIZE_DSIMODE         0x17FF000
 #define dev_CACHE_ADRESS_SIZE_TWLSDK          0x1000000
 #define dev_CACHE_ADRESS_SIZE_TWLSDK_CHEAT    (dev_CACHE_ADRESS_SIZE_TWLSDK - CHEAT_ENGINE_TWLSDK_RESERVED_SIZE)
