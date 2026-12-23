@@ -45,6 +45,19 @@ typedef struct
 	// Set by game_wm.c: The game wants Nintendo WFC (a scan for an access point), 0 again when it has ended it. The host
 	// may clear it after giving up.
 	volatile uint32_t netWanted;
+
+	// Local wireless over our connection (the tunnel, see ds_wifi_module.h). Set in the first run() if a module takes
+	// the requests of the game's radio driver, else NULL. The host's stand-in for the driver (ds_wifi_wl.h) then calls it
+	// first, in the game's WM thread, and the host patches the driver as soon as it can instead of waiting for Nintendo
+	// WFC. Returns 0 if it doesn't take the request, else 1 + the frames to wait before the answer goes back.
+	uint32_t (*wlRequest)(uint16_t *msg);
+	// Set by the host once it has patched the driver: where the driver's code is.
+	volatile uint32_t wlStart, wlEnd;
+	// Set by the host before the first run(): the MAC address that the game's wireless uses (the one of the DS).
+	uint8_t wlMac[6];
+	uint16_t reserved;
+	// Set by the tunnel while the game uses local wireless. The host keeps the core online meanwhile, like for netWanted.
+	volatile uint32_t localWanted;
 } DswShared;
 
 #define DSW_NET_MAGIC     (0x3154454Eu) // "NET1"
@@ -79,7 +92,7 @@ typedef struct
 
 // Also the version of this interface: a loader only takes a binary with its own DSL_MAGIC. Changes to the interface
 // change it, so an old binary and a new loader (or the other way around) don't work together but don't crash either.
-#define DSL_MAGIC         (0x324C5744u) // "DWL2"
+#define DSL_MAGIC         (0x334C5744u) // "DWL3"
 
 // Directly behind DswHeader. The binary has 0 in coreSize and sum. Loaders set them after reading it, so that others
 // (nds-bootstrap) can check and use the program in the RAM, for example the one that Luma3DS puts there on the 3DS.

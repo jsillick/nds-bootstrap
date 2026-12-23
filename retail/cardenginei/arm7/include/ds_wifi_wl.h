@@ -2,6 +2,8 @@
 // DS games and the WiFi core can't use the radio at the same time. Many games start their wireless communication without
 // being asked and show an error if that fails. All versions of the game's wireless library (WM) talk to the radio
 // driver (WL) through a single function. We replace it and answer everything ourselves as if there were no other DS.
+// With the tunnel for local wireless (DswShared.wlRequest) the requests go to it first. Includers that host the core
+// define DSW_WL_SHARED as the pointer to its DswShared, or NULL.
 
 typedef u32 (*DswQueueFunc)(void* queue, void* msg, u32 block);
 
@@ -16,6 +18,7 @@ static void* dswWlQueue;
 static u16* volatile dswWlPending = NULL;
 static vu32 dswWlDueFrame;
 static u8 dswMac[6];
+static u32 dswWlStart, dswWlEnd; // Where the driver's code is, see dswWlScan().
 
 // For reports to the ARM9, see dswWlBeacon().
 static u32* dswWlMutex = NULL;
@@ -31,6 +34,13 @@ __attribute__((target("arm"), noinline, used)) static u16* dswWlRequest(u16* msg
 	u32 delay = 0;
 
 	answer[2] = 0; // Success.
+#ifdef DSW_WL_SHARED
+	DswShared* const dswShared = DSW_WL_SHARED;
+	const u32 taken = (dswShared != NULL && dswShared->wlRequest != NULL) ? dswShared->wlRequest(msg) : 0;
+	if (taken != 0) {
+		delay = taken - 1;
+	} else
+#endif
 	switch (msg[6]) {
 		case 0x000: // MLME_Reset
 			if (dswWl.state > 0x20) dswWl.state = 0x20;
@@ -193,9 +203,13 @@ static void dswWlFixAgain(void) {
 	if (dswWlPatchAt(entry + 10) || dswWlPatchAt(entry + 11)) dswWlPending = NULL;
 }
 
-static bool dswWlScan(u32 start, const u32 end) {
-	for (start += 44; start < end - 16; start += 4) {
-		if (*(u32*)start == 0xE1D100BE && dswWlPatchAt((u32*)start)) return true;
+static bool dswWlScan(const u32 start, const u32 end) {
+	for (u32 p = start + 44; p < end - 16; p += 4) {
+		if (*(u32*)p == 0xE1D100BE && dswWlPatchAt((u32*)p)) {
+			dswWlStart = start;
+			dswWlEnd = end;
+			return true;
+		}
 	}
 	return false;
 }

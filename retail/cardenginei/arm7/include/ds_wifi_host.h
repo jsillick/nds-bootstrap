@@ -33,6 +33,8 @@ static u32 dswLastRun = 0;
 static bool dswWlPatched = false;
 static u32 dswStartFailures = 0; // Value of the core's counter when this session of Nintendo WFC started.
 
+// The tunnel for local wireless (DswShared.wlRequest), once the core is checked.
+#define DSW_WL_SHARED ((dswState == DSW_IDLE || dswState == DSW_CONNECTING || dswState == DSW_RUNNING) ? ((const DswHeader*)DSW_CORE_ADDR)->shared : NULL)
 #include "ds_wifi_wl.h"
 
 #define dswHeader ((const DswHeader*)DSW_CORE_ADDR)
@@ -108,6 +110,7 @@ static bool dswPrepare(void) {
 	dswHeader->shared->offline = 1; // Before the core runs for the first time.
 	dswMakeRandom(dswHeader->shared);
 	dswLoadNetworks(dswHeader->shared);
+	tonccpy(dswHeader->shared->wlMac, dswMac, 6);
 	return true;
 }
 
@@ -152,17 +155,31 @@ static void dswGiveUp(void) {
 	dswError = 4;
 	dswHeader->shared->offline = 1;
 	dswHeader->shared->netWanted = 0;
+	dswHeader->shared->localWanted = 0; // The tunnel sets it again at the game's next try.
 	dswState = DSW_IDLE;
 }
 
-// The game has started Nintendo WFC (see game_wm.c in Luma3DS).
-static void dswStartSession(void) {
+// Once the driver is patched the radio of the DS is gone for the game.
+static void dswPatchWirelessOnce(void) {
 	DswShared* shared = dswHeader->shared;
 	if (!dswWlPatched) {
-		// Before the core switches off the radio of the DS.
 		dswWlPatch();
 		dswWlPatched = true;
 	}
+	shared->wlStart = dswWlStart;
+	shared->wlEnd = dswWlEnd;
+}
+
+// The game wants Nintendo WFC (see game_wm.c in gen4-modern-wifi) or local wireless through the tunnel.
+static bool dswSessionWanted(void) {
+	const DswShared* shared = dswHeader->shared;
+	return shared->netWanted || shared->localWanted;
+}
+
+// The game has started Nintendo WFC or local wireless through the tunnel.
+static void dswStartSession(void) {
+	DswShared* shared = dswHeader->shared;
+	dswPatchWirelessOnce(); // Before the core switches off the radio of the DS.
 	dswWorked = false;
 	dswStartFailures = shared->failures;
 	dswConnectFrames = 0;
@@ -228,8 +245,10 @@ static void dswVBlank(void) {
 	if (dswState == DSW_IDLE) {
 		// Let the core disconnect after the game has ended Nintendo WFC.
 		// The core only publishes netCheck (the hooks for Nintendo WFC) in its first run. While offline it just waits.
+		// The tunnel needs the game's requests from the start.
+		if (dswHeader->shared->wlRequest != NULL) dswPatchWirelessOnce();
 		if (dswHeader->shared->connected || dswHeader->shared->netCheck == NULL) dswRun(DSW_VBLANK_LINES);
-		else if (dswHeader->shared->netWanted) dswStartSession();
+		else if (dswSessionWanted()) dswStartSession();
 		return;
 	}
 
@@ -239,7 +258,7 @@ static void dswVBlank(void) {
 	}
 
 	if (dswState == DSW_RUNNING) {
-		if (!dswHeader->shared->netWanted) {
+		if (!dswSessionWanted()) {
 			dswHeader->shared->offline = 1;
 			dswState = DSW_IDLE;
 			return;

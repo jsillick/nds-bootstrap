@@ -6,19 +6,38 @@
 //  - and otherwise writes 0 to the first word of the slot, so that the core doesn't take what an earlier launch left.
 // The core checks the header and the sum in its first run, clears the memory behind fileSize up to endAddr and calls
 // init(). After that it calls run() again and again while it runs. Loaders copy this file.
+// Modules run in the core's context: run(), the UDP callback and the services may only be used from there. Anything
+// that runs in the game's threads (DswShared.wlRequest) must only hand work over to run().
 #pragma once
 
 #include <stdint.h>
 #include "ds_wifi.h"
 #include "ds_wifi_options.h"
 
-#define DSW_MODULE_MAGIC   (0x314D5744u) // "DWM1", also the version of this interface.
+#define DSW_MODULE_MAGIC   (0x324D5744u) // "DWM2", also the version of this interface.
 #define DSW_MODULE_SIZE    (0x20000u)    // Of each slot.
 #define DSW_MODULE_COUNT   (2u)
 
 // Slot i (0: tunneling, 1: remote input) of the core that starts at coreStart. All slots end where the core starts.
 #define DSW_MODULE_SLOT(coreStart, i)  ((coreStart) - ((i) + 1u) * DSW_MODULE_SIZE)
 #define DSW_MODULES_START(coreStart)   DSW_MODULE_SLOT(coreStart, DSW_MODULE_COUNT - 1u)
+
+// Received UDP data for a port that the module listens to.
+typedef void (*DswUdpFunc)(const uint8_t srcIp[4], const uint8_t *data, uint32_t size);
+
+// What the core does for its modules.
+typedef struct
+{
+	// Our IP and MAC addresses while we have an IP address, else NULL.
+	const uint8_t* (*getIp)(void);
+	const uint8_t* (*getMac)(void);
+	// Sends UDP data from and to port, see netSendUdp(). Returns 0 if it couldn't (yet).
+	uint32_t (*udpSend)(const uint8_t dst[4], uint16_t port, const void *data, uint32_t size);
+	// Received data for port goes to func from now on. Ports from 49152 also get broadcasts. One port per module.
+	void (*udpListen)(uint16_t port, DswUdpFunc func);
+	uint32_t (*getMs)(void);
+	uint32_t maxUdp;          // Bytes that udpSend() takes.
+} DswServices;
 
 typedef struct
 {
@@ -28,7 +47,7 @@ typedef struct
 	uint32_t endAddr;         // With its variables. At most startAddr + DSW_MODULE_SIZE.
 	uint32_t fileSize;        // 0 in the file, set by the loader.
 	uint32_t sum;             // 0 in the file, set by the loader, see dswModuleSum().
-	void (*init)(DswShared *shared);
+	void (*init)(DswShared *shared, const DswServices *services);
 	void (*run)(void);        // Short: the core calls it in each of its runs, also in the game's spare time.
 } DswModule;
 
