@@ -205,8 +205,8 @@ static u32 readWifiOptions(void) {
 // for its slot. Leaves 0 there if it's missing or can't be used.
 static void loadWifiModule(const u32 i, const bool is3ds) {
 	static const char* const paths[2][DSW_MODULE_COUNT] = {
-		{"sd:/_nds/gen4-modern-wifi-tunnel-dsi.bin", "sd:/_nds/gen4-modern-wifi-input-dsi.bin"},
-		{"sd:/_nds/gen4-modern-wifi-tunnel-3ds.bin", "sd:/_nds/gen4-modern-wifi-input-3ds.bin"},
+		{"sd:/_nds/gen4-modern-wifi-input-dsi.bin"},
+		{"sd:/_nds/gen4-modern-wifi-input-3ds.bin"},
 	};
 	FILE* file = fopen(paths[is3ds][i], "rb");
 	if (!file) {

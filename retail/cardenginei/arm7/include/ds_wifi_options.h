@@ -6,7 +6,6 @@
 //
 //   [wifi]
 //   modern_wifi = 1
-//   tunneling = 0
 //   remote_input = 0
 #pragma once
 
@@ -16,29 +15,26 @@
 #define DSW_OPTIONS_MAX_SIZE  (1024u)                  // Longer files are read up to here.
 
 #define DSW_OPT_MODERN_WIFI   (1u << 0) // The Wi-Fi core: Nintendo WFC over WPA and WPA2.
-#define DSW_OPT_TUNNELING     (1u << 1) // Local wireless over the network. Needs DSW_OPT_MODERN_WIFI.
-#define DSW_OPT_REMOTE_INPUT  (1u << 2) // Controls from another device. Needs DSW_OPT_TUNNELING.
-#define DSW_OPT_COUNT         (3u)
+#define DSW_OPT_REMOTE_INPUT  (1u << 1) // Controls from another device. Needs DSW_OPT_MODERN_WIFI.
+#define DSW_OPT_COUNT         (2u)
 
 // The key of option number k in the file.
 static inline const char *dswOptionKey(uint32_t k)
 {
-	return k == 0 ? "modern_wifi" : k == 1 ? "tunneling" : "remote_input";
+	return k == 0 ? "modern_wifi" : "remote_input";
 }
 
 // Clears the options whose requirement is off.
 static inline uint32_t dswFixOptions(uint32_t options)
 {
-	if(!(options & DSW_OPT_MODERN_WIFI)) options &= ~DSW_OPT_TUNNELING;
-	if(!(options & DSW_OPT_TUNNELING)) options &= ~DSW_OPT_REMOTE_INPUT;
+	if(!(options & DSW_OPT_MODERN_WIFI)) options &= ~DSW_OPT_REMOTE_INPUT;
 	return options & ((1u << DSW_OPT_COUNT) - 1);
 }
 
 // Turns option on or off, with what it needs or what needs it.
 static inline uint32_t dswSetOption(uint32_t options, uint32_t option, int on)
 {
-	if(on) return options | option | (option == DSW_OPT_REMOTE_INPUT ? DSW_OPT_TUNNELING : 0) |
-	              (option & (DSW_OPT_TUNNELING | DSW_OPT_REMOTE_INPUT) ? DSW_OPT_MODERN_WIFI : 0);
+	if(on) return options | option | (option == DSW_OPT_REMOTE_INPUT ? DSW_OPT_MODERN_WIFI : 0);
 	return dswFixOptions(options & ~option);
 }
 
