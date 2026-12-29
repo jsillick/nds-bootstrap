@@ -205,8 +205,8 @@ static u32 readWifiOptions(void) {
 // for its slot. Leaves 0 there if it's missing or can't be used.
 static void loadWifiModule(const u32 i, const bool is3ds) {
 	static const char* const paths[2][DSW_MODULE_COUNT] = {
-		{"sd:/_nds/gen4-modern-wifi-input-dsi.bin"},
-		{"sd:/_nds/gen4-modern-wifi-input-3ds.bin"},
+		{"sd:/_nds/pokemon-modern-wifi-input-dsi.bin"},
+		{"sd:/_nds/pokemon-modern-wifi-input-3ds.bin"},
 	};
 	FILE* file = fopen(paths[is3ds][i], "rb");
 	if (!file) {
@@ -1622,7 +1622,7 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 			}
 		}
 		if (conf->consoleModel == 0 && (wifiOptions & DSW_OPT_MODERN_WIFI)) {
-			FILE* dswFile = fopen("sd:/_nds/gen4-modern-wifi-dsi.bin", "rb");
+			FILE* dswFile = fopen("sd:/_nds/pokemon-modern-wifi-dsi.bin", "rb");
 			if (dswFile) {
 				fseek(dswFile, 0, SEEK_END);
 				const u32 size = ftell(dswFile);
