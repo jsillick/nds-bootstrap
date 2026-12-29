@@ -2,8 +2,8 @@
 // Modern Wi-Fi (WPA2) for Nintendo WFC of DS games. In DS mode the card engine runs a program for it ("core", see
 // ds_wifi_host.h, https://github.com/jsillick/pokemon-modern-wifi), which comes from:
 // - 3DS: Luma3DS (https://github.com/jsillick/Luma3DS) puts it into the extra RAM before we get started, if
-//   sd:/_nds/gen4-modern-wifi-3ds.bin is there. Here we only make sure it survives clearing the RAM.
-// - DSi: sd:/_nds/gen4-modern-wifi-dsi.bin, which the loader puts at DS_WIFI_BUFFERED_LOCATION if it's there. Here we move it to
+//   sd:/_nds/pokemon-modern-wifi-3ds.bin is there. Here we only make sure it survives clearing the RAM.
+// - DSi: sd:/_nds/pokemon-modern-wifi-dsi.bin, which the loader puts at DS_WIFI_BUFFERED_LOCATION if it's there. Here we move it to
 //   DS_WIFI_LOCATION_DSI, which the ROM cache then skips. A file for another console or version of ds_wifi.h is ignored.
 // The option files (ds_wifi_module.h) that are on in sd:/_nds/wifi_options.ini come from the loader on both consoles, so
 // that changes in TWiLight Menu++ count on the 3DS, too. They go into their slots right below the core.
