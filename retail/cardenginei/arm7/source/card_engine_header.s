@@ -368,6 +368,8 @@ patches:
 .word   0
 #endif
 .word reset
+.word remoteMenu
+.word saveTimer
 .pool
 @---------------------------------------------------------------------------------
 

@@ -857,6 +857,20 @@ static void readWifiOffsetPatchData(const configuration* conf, u16 crc16)
 	patchData[count] = 0;
 }
 
+// Remote input next to the DSi WiFi binary of a DS game in DSi mode, only on the 3DS. The bootloader checks it and moves it
+// into place (bootloaderi/source/arm7/remote_input.c).
+static void loadRemoteInput(void) {
+	FILE* file = fopen("sd:/_nds/ds-remote-input.bin", "rb");
+	if (!file) {
+		return;
+	}
+	fread((void*)DS_WIFI_BUFFERED_LOCATION, 1, DS_WIFI_BUFFERED_CORE_SIZE, file);
+	if (fgetc(file) != EOF) { // Too big
+		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, DS_WIFI_BUFFERED_CORE_SIZE);
+	}
+	fclose(file);
+}
+
 int loadFromSD(configuration* conf, const char *bootstrapPath) {
 	int rc = 0;
 	fatMountSimple("sd", &__my_io_dsisd);
@@ -1872,6 +1886,9 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 								if (!specificBinFound) {
 									readWifiOffsetPatchData(conf, 0x7FBD);
 									readWifiOffsetPatchData(conf, crc16);
+								}
+								if (conf->consoleModel >= 2 && (wifiOptions & DSW_OPT_REMOTE_INPUT) && *(u32*)DSIWIFI_PATCH_LOCATION != 0) {
+									loadRemoteInput();
 								}
 							} else {
 #if 0

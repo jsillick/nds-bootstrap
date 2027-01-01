@@ -174,7 +174,7 @@ static aFile screenshotFile;
 static aFile pageFile;
 static aFile manualFile;
 
-static int saveTimer = 0;
+int saveTimer = 0;
 
 static int languageTimer = 0;
 static int swapTimer = 0;
@@ -394,6 +394,7 @@ void restoreSdBakData(void) {
 bool buttonsRemapped(void) {
 	// Modern Wi-Fi (ds_wifi_host.h) runs when the game reads its buttons, but only if its core is there.
 	if (consoleModel != 1 && *(vu32*)(consoleModel > 0 ? DS_WIFI_LOCATION : DS_WIFI_LOCATION_DSI) == DSW_MAGIC) return true;
+	if (consoleModel >= 2 && *(vu32*)REMOTE_INPUT_LOCATION == 0x31525344) return true; // "DSR1", remote input in DSi mode
 	for (int i = 0; i < 12; i++) {
 		if (remappedKeys[i] != i) {
 			return true;

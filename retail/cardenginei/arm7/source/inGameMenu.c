@@ -40,6 +40,9 @@ extern void saveMainScreenSetting(void);
 extern void loadInGameMenu(void);
 extern void unloadInGameMenu(void);
 
+#include "ds_remote.h"
+DsrMenu remoteMenu = {0}; // Filled by remote input if it's loaded (bootloaderi/source/arm7/remote_input.c)
+
 extern u16 biosRead16(u32 addr);
 
 void biosRead(void* dst, const void* src, u32 len)
@@ -115,8 +118,8 @@ void inGameMenu(void) {
 
 				RTCtime dstime;
 				rtcGetTimeAndDate((uint8 *)&dstime);
-				sharedAddr[7] = dstime.hours;
-				sharedAddr[8] = dstime.minutes;
+				sharedAddr[7] = dstime.hours | remoteMenu.status[0]; // See DsrMenu in ds_remote.h
+				sharedAddr[8] = dstime.minutes | remoteMenu.status[1];
 				sharedAddr[7] += 0x10000000; // Set time receive flag
 			}
 

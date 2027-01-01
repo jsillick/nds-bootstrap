@@ -275,6 +275,7 @@ Written by Darkain.
 Modified by Chishm:
  * Added STMIA clear mem loop
 --------------------------------------------------------------------------*/
+static bool hasRemoteInput = false; // For DS games in DSi mode (remote_input.c).
 static bool hasDsWifi = false; // The Wi-Fi core for DS games is in place (ds_wifi.c).
 
 static void resetMemory_ARM7(void) {
@@ -343,8 +344,13 @@ static void resetMemory_ARM7(void) {
 	dma_twlFill32(0, 0, (u32*)0x02FFFE00, 0x200);		// clear part of EWRAM: header
 	if (consoleModel > 0) {
 		extern u32 findDsWifi(void);
-		const u32 dsWifiSize = (consoleModel >= 2) ? findDsWifi() : 0;
-		hasDsWifi = (dsWifiSize != 0);
+		extern u32 findRemoteInput(void);
+		u32 dsWifiSize = (consoleModel >= 2) ? findRemoteInput() : 0;
+		hasRemoteInput = (dsWifiSize != 0);
+		if (consoleModel >= 2 && !hasRemoteInput) {
+			dsWifiSize = findDsWifi();
+			hasDsWifi = (dsWifiSize != 0);
+		}
 		dma_twlFill32(0, 0, (u32*)0x0D000000, DS_WIFI_AREA - 0x0D000000);		// clear extra RAM - except the Wi-Fi core and its option files
 		if (!hasDsWifi) {
 			dma_twlFill32(0, 0, (u32*)DS_WIFI_AREA, DS_WIFI_MODULES_SIZE);
@@ -892,6 +898,8 @@ bool romLocationAdjust(const tNDSHeader* ndsHeader, const bool laterSdk, const b
 	u32 romLocationEnd = (consoleModel > 0 ? 0x0E000000 : 0x0D000000);
 	if (consoleModel >= 2 && !dsiModeConfirmed) {
 		romLocationEnd = DS_WIFI_AREA;
+	} else if (consoleModel >= 2 && ndsHeader->unitCode == 0) {
+		romLocationEnd = REMOTE_INPUT_RESERVED;
 	}
 	if (*romLocation == romLocationEnd) {
 		*romLocation = sharedWramEnabled ? 0x036F8000 : 0x03700000;
@@ -927,6 +935,8 @@ static bool isROMLoadableInRAM(const tDSiHeader* dsiHeader, const tNDSHeader* nd
 		}
 		if (consoleModel >= 2 && !dsiModeConfirmed) {
 			romSizeLimit -= DS_WIFI_MODULES_SIZE + DS_WIFI_SIZE; // See romLocationAdjust()
+		} else if (consoleModel >= 2 && ndsHeader->unitCode == 0) {
+			romSizeLimit -= 0x0E000000 - REMOTE_INPUT_RESERVED;
 		} else if (consoleModel == 0 && hasDsWifi) {
 			romSizeLimit -= DS_WIFI_SKIP_DSI;
 		}
@@ -2423,7 +2433,7 @@ int arm7_main(void) {
 			ltdModuleParams,
 			1,
 			usesCloneboot,
-			buttonsRemapped() || hasDsWifi, // Modern Wi-Fi (ds_wifi_host.h) needs the key patches
+			buttonsRemapped() || hasDsWifi || hasRemoteInput, // Modern Wi-Fi (ds_wifi_host.h) needs the key patches
 			ROMinRAM,
 			saveFileCluster,
 			saveSize
@@ -2477,6 +2487,11 @@ int arm7_main(void) {
 		} else {
 			// dbg_printf("Card hook 7 failed");
 			errorOutput();
+		}
+
+		if (hasRemoteInput) {
+			extern void startRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bool sdk5);
+			startRemoteInput((cardengineArm7*)ce7Location, ndsHeader, isSdk5(moduleParams));
 		}
 
 		hookNdsRetailArm9(

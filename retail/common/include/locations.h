@@ -222,6 +222,9 @@
 #define DS_WIFI_LOCATION_DSI                  0x0CF98000 // DSi, DS mode. In the ROM cache, which skips it (romLocationAdjust())
 #define DS_WIFI_AREA_DSI                      (DS_WIFI_LOCATION_DSI - DS_WIFI_MODULES_SIZE)
 #define DS_WIFI_SKIP_DSI                      0x78000    // The slots and DS_WIFI_SIZE, but keeps 32 KB cache blocks aligned
+#define REMOTE_INPUT_LOCATION                 DS_WIFI_LOCATION // 3DS, DS games in DSi mode with DSI_WIFI (remote_input.c)
+#define REMOTE_INPUT_SIZE                     DS_WIFI_SIZE
+#define REMOTE_INPUT_RESERVED                 0x0DFC8000 // The same, but keeps 32 KB cache blocks aligned. The ROM cache ends here
 #define DS_WIFI_BUFFERED_LOCATION             0x026C4000 // The loader puts the core (DSi), the option files and the options
 #define DS_WIFI_BUFFERED_SIZE                 0x1C000    // here for the bootloader (ds_wifi.c)
 #define DS_WIFI_BUFFERED_CORE_SIZE            0xE000
@@ -229,7 +232,7 @@
 #define DS_WIFI_BUFFERED_MODULE_SIZE          0x6FF8
 #define DS_WIFI_BUFFERED_OPTIONS              (DS_WIFI_BUFFERED_LOCATION + DS_WIFI_BUFFERED_SIZE - 8) // Magic, options
 #define DS_WIFI_BUFFERED_OPTIONS_MAGIC        0x314F5744 // "DWO1"
-#define dev_CACHE_ADRESS_SIZE_DSIMODE         0x17FF000
+#define dev_CACHE_ADRESS_SIZE_DSIMODE         0x17C8000 // Up to REMOTE_INPUT_RESERVED
 #define dev_CACHE_ADRESS_SIZE_TWLSDK          0x1000000
 #define dev_CACHE_ADRESS_SIZE_TWLSDK_CHEAT    (dev_CACHE_ADRESS_SIZE_TWLSDK - CHEAT_ENGINE_TWLSDK_RESERVED_SIZE)
 #define dev_CACHE_ADRESS_SIZE_TWLSDK_ROMinRAM 0xFE0000

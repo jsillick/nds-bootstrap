@@ -63,6 +63,8 @@ typedef struct cardengineArm7Patches {
 	u32* tonccpySrcDst;
 	u32* ldrR0R048;
 	u32* reset;
+	u32* remoteMenu; // Remote input (bootloaderi/source/arm7/remote_input.c). This and the next one aren't in the DSiWare versions
+	u32* saveTimer;
 } cardengineArm7Patches;
 
 //
