@@ -860,7 +860,7 @@ static void readWifiOffsetPatchData(const configuration* conf, u16 crc16)
 // Remote input next to the DSi WiFi binary of a DS game in DSi mode, only on the 3DS. The bootloader checks it and moves it
 // into place (bootloaderi/source/arm7/remote_input.c).
 static void loadRemoteInput(void) {
-	FILE* file = fopen("sd:/_nds/ds-remote-input.bin", "rb");
+	FILE* file = fopen("sd:/_nds/pokemon-input-redirection.bin", "rb");
 	if (!file) {
 		return;
 	}

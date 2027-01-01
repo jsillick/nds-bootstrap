@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Remote input for DS games in DSi mode with the DSi WiFi binaries (DSI_WIFI), only on the 3DS. The loader has put
-// sd:/_nds/ds-remote-input.bin ("core_official" of https://github.com/jsillick/ds-remote-input) at
+// sd:/_nds/pokemon-input-redirection.bin ("core_official" of https://github.com/jsillick/pokemon-input-redirection) at
 // DS_WIFI_BUFFERED_LOCATION if a binary was found for the game and remote input is on. It changes the binary so that both
 // use the same connection, and does everything else itself. We only put it in front of 2 functions of the card engine.
 #include <string.h>
