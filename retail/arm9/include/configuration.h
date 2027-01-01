@@ -61,6 +61,7 @@ typedef struct configuration {
 	bool sdNand; // SDK 5
 	bool dsiWareSlot1Mode; // SDK 5
 	u8 dsiMode; // SDK 5
+	u8 dsiWifi;
 	u8 isDSiWare; // SDK 5
 	u8 valueBits;
 	u8 valueBits2;

@@ -1740,7 +1740,7 @@ void patchHiHeapPointer(const module_params_t* moduleParams, const tNDSHeader* n
 			}
 		// }
 	} else {
-		*heapPointer = 0x027C0000;
+		*heapPointer = 0x02600000;
 	}
 
 	if (!newHiHeapReported) {

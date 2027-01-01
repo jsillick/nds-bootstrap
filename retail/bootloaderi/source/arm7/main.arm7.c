@@ -853,8 +853,7 @@ u32 getRomPartLocation(const tNDSHeader* ndsHeader, const bool isESdk2, const bo
 	if (ndsHeader->unitCode > 0 && dsiModeConfirmed) {
 		return ROM_LOCATION_TWLSDK;
 	}
-	extern bool hasVramWifiBinary;
-	return dsiModeConfirmed ? ROM_LOCATION_DSIMODE : (hasVramWifiBinary ? ROM_LOCATION_ALT : ROM_LOCATION);
+	return dsiModeConfirmed ? ROM_LOCATION_DSIMODE : (pkmnGen5 ? ROM_LOCATION+0x20 : ROM_LOCATION);
 }
 
 u32 getRomLocation(const tNDSHeader* ndsHeader, const bool isESdk2, const bool isSdk5, const bool dsiBios) {
@@ -875,8 +874,7 @@ bool romLocationAdjust(const tNDSHeader* ndsHeader, const bool laterSdk, const b
 		*romLocation += blockSize-0x20;
 	} else if (*romLocation == 0x0C7D8000 && laterSdk) {
 		if (ntrType) {
-			extern bool hasVramWifiBinary;
-			*romLocation += hasVramWifiBinary ? 0x10000 : 0x28000;
+			*romLocation += 0x28000;
 		} else {
 			*romLocation += 0x8000;
 		}
@@ -1388,7 +1386,7 @@ static void setMemoryAddress(const tNDSHeader* ndsHeader, const module_params_t*
 			tonccpy((u32*)0x02FFD000, (u32*)DSI_HEADER_SDK5, 0x7B0);	// Make a duplicate of DSi header
 		}
 
-		if (*(u32*)(DSI_HEADER_SDK5+0x1A0) != 0x00403000 && *(u8*)(DSI_HEADER_SDK5+0x234) < 4) {
+		if (*(u8*)(DSI_HEADER_SDK5+0x234) < 4) {
 			*(u8*)(DSI_HEADER_SDK5+0x234) = 6; // Workaround to not overwrite 0x02F80000-0x02F88000
 		}
 
@@ -1748,6 +1746,11 @@ int arm7_main(void) {
 	if (consoleModel == 0) {
 		extern bool loadDsWifiDsi(const bool use);
 		hasDsWifi = loadDsWifiDsi(!dsiModeConfirmed);
+	} else if (hasDsWifi && dsiModeConfirmed) {
+		// The core is only for DS mode. In DSi mode the ROM cache uses its RAM, and DS games can have the DSi WiFi binary
+		// (DSI_WIFI), which needs the Wi-Fi chip for itself.
+		toncset((u8*)DS_WIFI_AREA, 0, DS_WIFI_MODULES_SIZE + DS_WIFI_SIZE);
+		hasDsWifi = false;
 	}
 	const char* romTid = getRomTid(&dsiHeaderTemp.ndshdr);
 	if (!isDSiWare || dsiWareAsSlot1) {
@@ -1874,6 +1877,18 @@ int arm7_main(void) {
 		lastClusterCacheUsed = (u32*)((u32)lastClusterCacheUsed+add);
 		clusterCache += add;
 		toncset((char*)0x02700000, 0, 0x3000);
+	}
+
+	if (!dsiModeConfirmed) {
+		NTR_BIOS();
+	} else if (ndsHeader->unitCode == 0 && memcmp(romTid, "HND", 3) == 0) {
+		// DS Download Play in forced DSi mode:
+		// dlplay boots the downloaded child natively (its reset isn't hooked),
+		// so the child inherits the BIOS. NTR SDK children need the NTR BIOS, and
+		// BlocksDS/libnds children take their DSi path when SCFG_A9ROM&3 == 1,
+		// then load arm9i/arm7i from a TWL header Download Play never provides.
+		// Switch to NTR BIOS, but keep SCFG unlocked, 133MHz, NDMA and 16MB RAM.
+		REG_SCFG_ROM = (REG_SCFG_ROM & 0x03) | 0x700;
 	}
 
 	//if (gameOnFlashcard || !isDSiWare || !dsiWramAccess) {
@@ -2116,6 +2131,14 @@ int arm7_main(void) {
 			}
 		}
 
+		if ((REG_SCFG_ROM & BIT(9)) && *(u32*)0x02F78020 == 0xEA001FF6) {
+			tonccpy((u32*)0x02F81000, (u32*)0x02F78000, 0x7000);
+			toncset((u32*)0x02F78000, 0, 0x8000);
+
+			extern void fixForDifferentA7Bios(const cardengineArm7* ce7, const tNDSHeader* ndsHeader, const module_params_t* moduleParams, const u32 externalBiosOffset);
+			fixForDifferentA7Bios((cardengineArm7*)ce7Location, ndsHeader, moduleParams, 0x02F81020);
+		}
+
 		extern void patchAutoPowerOff(const tNDSHeader* ndsHeader);
 		patchAutoPowerOff(ndsHeader);
 
@@ -2284,18 +2307,6 @@ int arm7_main(void) {
 				DSiTouchscreenMode();
 				*(vu16*)0x4000500 = 0x807F;
 			}
-		}
-
-		if (!dsiModeConfirmed) {
-			NTR_BIOS();
-		} else if (ndsHeader->unitCode == 0 && memcmp(romTid, "HND", 3) == 0) {
-			// DS Download Play in forced DSi mode:
-			// dlplay boots the downloaded child natively (its reset isn't hooked),
-			// so the child inherits the BIOS. NTR SDK children need the NTR BIOS, and
-			// BlocksDS/libnds children take their DSi path when SCFG_A9ROM&3 == 1,
-			// then load arm9i/arm7i from a TWL header Download Play never provides.
-			// Switch to NTR BIOS, but keep SCFG unlocked, 133MHz, NDMA and 16MB RAM.
-			REG_SCFG_ROM = (REG_SCFG_ROM & 0x03) | 0x700;
 		}
 
 		// dbg_printf("Trying to patch the card...\n");
@@ -2600,6 +2611,10 @@ int arm7_main(void) {
 	}
 
 	toncset16((u32*)IMAGES_LOCATION, 0, (256*192)*3);	// Clear nds-bootstrap images
+	extern bool dsiWifiPatched;
+	if (dsiWifiPatched && (softResetParams[0] == 0 || softResetParams[0] == 0xFFFFFFFF)) {
+		dsiWifiOutput();
+	}
 	clearScreen();
 
 	i2cReadRegister(0x4A, 0x10);	// Clear accidential POWER button press

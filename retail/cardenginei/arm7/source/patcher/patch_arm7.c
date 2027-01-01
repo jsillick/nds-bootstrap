@@ -194,7 +194,7 @@ static void patchMirrorCheck(const tNDSHeader* ndsHeader, const module_params_t*
 	dbg_printf("\n\n"); */
 }
 
-extern u32 romMapLines;
+/* extern u32 romMapLines;
 extern u32 romMap[][3];
 
 static void patchVramWifiBinaryLoad(const tNDSHeader* ndsHeader, const module_params_t* moduleParams) {
@@ -225,9 +225,9 @@ static void patchVramWifiBinaryLoad(const tNDSHeader* ndsHeader, const module_pa
 		goto clearBit;
 	}
 
-	/* dbg_printf("VRAM WiFi binary load location end : ");
-	dbg_hexa((u32)offset);
-	dbg_printf("\n\n"); */
+	// dbg_printf("VRAM WiFi binary load location end : ");
+	// dbg_hexa((u32)offset);
+	// dbg_printf("\n\n");
 
 	offset = (u32*)relocationStart;
 
@@ -299,7 +299,7 @@ clearBit:
 
 		valueBits &= ~hasVramWifiBinary;
 	}
-}
+} */
 
 static void patchSleepMode(const tNDSHeader* ndsHeader) {
 	// Sleep
@@ -447,7 +447,7 @@ u32 patchCardNdsArm7(
 	if (a7GetReloc(ndsHeader, moduleParams)) {
 		patchSleepInputWrite(ce7, ndsHeader, moduleParams, buttonsRemapped);
 		patchMirrorCheck(ndsHeader, moduleParams);
-		patchVramWifiBinaryLoad(ndsHeader, moduleParams);
+		// patchVramWifiBinaryLoad(ndsHeader, moduleParams);
 		u32 saveResult = 0;
 
 		if (valueBits & saveRelocation) {

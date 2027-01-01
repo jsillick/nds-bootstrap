@@ -242,7 +242,7 @@ static u16 swi12Patch[2] =
 	0x4770, // BX LR
 };
 
-static void fixForDifferentBios(const cardengineArm7* ce7, const tNDSHeader* ndsHeader, const module_params_t* moduleParams) {
+void fixForDifferentA7Bios(const cardengineArm7* ce7, const tNDSHeader* ndsHeader, const module_params_t* moduleParams, const u32 externalBiosOffset) {
 	u32* swi12Offset = patchOffsetCache.a7Swi12Offset;
 	bool useGetPitchTableBranch = (patchOffsetCache.a7IsThumb && !isSdk5(moduleParams));
 	u32* swiGetPitchTableOffset = patchOffsetCache.swiGetPitchTableOffset;
@@ -294,7 +294,7 @@ static void fixForDifferentBios(const cardengineArm7* ce7, const tNDSHeader* nds
 	dbg_hexa((u32)swiGetPitchTableOffset);
 	dbg_printf("\n\n");
 
-	if ((REG_SCFG_ROM & BIT(9)) && *(u32*)0x02F78020 == 0xEA001FF6 && ndsHeader->unitCode > 0 && dsiModeConfirmed) {
+	if ((REG_SCFG_ROM & BIT(9)) && *(u32*)externalBiosOffset == 0xEA001FF6 && ndsHeader->unitCode > 0 && dsiModeConfirmed) {
 		u16* swi24Offset = patchOffsetCache.a7Swi24Offset;
 		u16* swi25Offset = patchOffsetCache.a7Swi25Offset;
 		u16* swi26Offset = patchOffsetCache.a7Swi26Offset;
@@ -402,7 +402,7 @@ static void patchMirrorCheck(const tNDSHeader* ndsHeader, const module_params_t*
 	dbg_printf("\n\n");
 }
 
-bool hasVramWifiBinary = false;
+/* bool hasVramWifiBinary = false;
 static void patchVramWifiBinaryLoad(const cardengineArm7* ce7, const tNDSHeader* ndsHeader, const module_params_t* moduleParams) {
 	if (ndsHeader->unitCode > 0 || moduleParams->sdk_version < 0x2008000) return;
 
@@ -436,7 +436,7 @@ static void patchVramWifiBinaryLoad(const cardengineArm7* ce7, const tNDSHeader*
 			break;
 		}
 	}
-}
+} */
 
 static void patchSleepMode(const tNDSHeader* ndsHeader) {
 	// Sleep
@@ -567,14 +567,13 @@ void patchRamClearI(const tNDSHeader* ndsHeader, const module_params_t* modulePa
 	}
 
 	if (*(u32*)0x02FFE1A0 != 0x00403000) {
-		// extern u8 consoleModel;
+		extern u8 consoleModel;
 		extern u32 ce7Location;
-		// extern u32 cheatSizeTotal;
-		// const bool cheatsEnabled = (cheatSizeTotal > 4 && cheatSizeTotal <= 0x8000);
+		extern u32 cheatSizeTotal;
+		const bool cheatsEnabled = (cheatSizeTotal > 4 && cheatSizeTotal <= 0x8000);
 
-		// ramClearOffset[0] = (consoleModel == 0 && _isDSiWare && cheatsEnabled && newArm7binarySize != 0x28E54) ? CHEAT_ENGINE_DSIWARE_LOCATION3 : 0x02FFC000;
-		if (!_isDSiWare || dsiWareAsSlot1) {
-			ramClearOffset[0] -= 0x1850;
+		if (consoleModel == 0 && _isDSiWare && cheatsEnabled && newArm7binarySize != 0x28E54) {
+			ramClearOffset[0] = CHEAT_ENGINE_DSIWARE_LOCATION3;
 		}
 		ramClearOffset[2] = ce7Location;
 	} else {
@@ -781,6 +780,63 @@ static void operaRamPatch(void) {
 	//*(u32*)0x0238C950 = 0xC3E0000;
 }
 
+// DSi WiFi for DS ARM7: Patch the ARM7
+// Apply patch table from the <crc16>.ini file
+bool dsiWifiPatched = false;
+static void dsiWifiPatch(const cardengineArm7* ce7, const tNDSHeader* ndsHeader) {
+	if (ndsHeader->unitCode == 0 && dsiModeConfirmed) {
+		// Make sure you can read at 02600000 (8MB) if you reached here !!!
+		// SCFG must be set for 8MB at least
+		// MPU must keep the 8MB accessible (thanks to Lorenzooone for helping with that)
+		// nds-bootstrap already does both for Pokemon Platinum in DSi mode, but the following lines may cause a crash if behaves differently in other titles
+		const u32 (*dsiWifiPatchData)[2] = (const u32 (*)[2])DSIWIFI_PATCH_LOCATION;
+		for (int i = 0; dsiWifiPatchData[i][0] != 0; i++) {
+			*(u32*)dsiWifiPatchData[i][0] = dsiWifiPatchData[i][1];
+		}
+
+		u32* dsiWifiBinary = (u32*)DSIWIFI_MAIN_LOCATION;
+		u32* oldOffsets = (u32*)DSIWIFI_OLD_OFFSETS_LOCATION;
+		u32* newOffsets = (u32*)DSIWIFI_NEW_OFFSETS_LOCATION;
+		if (oldOffsets[0] != 0 && newOffsets[0] != 0) {
+			// Patch branches and offsets within the DSi WiFi binary (7FBD.bin) to account for a different ARM7 binary
+			// Has no relation to dsiWifiPatchTbl
+			// If two functions are missing, they are substituted with tonccpySrcDst and ldrR0R048
+			for (u32 i = 0; i < DSIWIFI_BINARY_SIZE/4; i++) {
+				u32 offset = dsiWifiBinary[i];
+				bool branch = false;
+				if (offset >= 0xEB000000 && offset < 0xEC000000) {
+					branch = true;
+					offset = (u32)getOffsetFromBL(dsiWifiBinary+i);
+				}
+				for (u32 i2 = 0; i2 < DSIWIFI_OFFSET_TABLE_SIZE/4; i2++) {
+					if (oldOffsets[i2] == offset) {
+						u32 src = (u32)dsiWifiBinary;
+						src += i*4;
+						if (branch) {
+							if (newOffsets[i2] == 0) {
+								if (i2 == 5) {
+									setBL(src, (u32)ce7->patches->tonccpySrcDst);
+								} else if (i2 == 26) {
+									setBL(src, (u32)ce7->patches->ldrR0R048);
+								}
+							} else {
+								setBL(src, newOffsets[i2]);
+							}
+						} else {
+							dsiWifiBinary[i] = newOffsets[i2];
+						}
+						break;
+					}
+				}
+			}
+		}
+
+		if (dsiWifiPatchData[0][0] != 0) {
+			dsiWifiPatched = true;
+		}
+	}
+}
+
 extern void rsetA7Cache(void);
 
 u32 patchCardNdsArm7(
@@ -843,7 +899,7 @@ u32 patchCardNdsArm7(
 	if (a7GetReloc(ndsHeader, moduleParams)) {
 		patchSleepInputWrite(ce7, ndsHeader, moduleParams, buttonsRemapped);
 		patchMirrorCheck(ndsHeader, moduleParams);
-		patchVramWifiBinaryLoad(ce7, ndsHeader, moduleParams);
+		// patchVramWifiBinaryLoad(ce7, ndsHeader, moduleParams);
 		u32 saveResult = 0;
 		// Save Relocation Switch
 		// Only when saveRelocation is turning off(FLASE) and GameCodeMatch is matching(TRUE),
@@ -914,13 +970,15 @@ u32 patchCardNdsArm7(
 		operaRamPatch();
 	}
 
-	fixForDifferentBios(ce7, ndsHeader, moduleParams);
+	fixForDifferentA7Bios(ce7, ndsHeader, moduleParams, 0x02F78020);
 
 	//if (!gameOnFlashcard) {
 		patchSdCardReset(ndsHeader, moduleParams);
 	//}
 
 	patchAutoPowerOff(ndsHeader);
+
+	dsiWifiPatch(ce7, ndsHeader);
 
 	dbg_printf("ERR_NONE\n\n");
 	return ERR_NONE;

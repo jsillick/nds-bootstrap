@@ -30,7 +30,7 @@
 
 #define RAW_MAXIM     0x00FFFFFF // 3-bytes length, 16MB - 1
 
-static unsigned char* encr_data = (unsigned char*)BLOWFISH_LOCATION_B4DS;
+static u32* encr_data = (u32*)BLOWFISH_LOCATION_B4DS;
 
 /*static void decompressLZ77Backwards(u8* addr, u32 size) {
 	u32 len = *(u32*)(addr + size - 4) + size;
@@ -342,7 +342,15 @@ void init2(u32 *magic, u32 a[3])
 
 void init1(u32 cardheader_gamecode)
 {
-	tonccpy(card_hash, encr_data, 4*(1024 + 18));
+	if (encr_data[0]) {
+		tonccpy(card_hash, encr_data, 4*(1024 + 18));
+		toncset(encr_data, 0, 0x1048);
+		dbg_printf("DS blowfish key loaded from a BIOS dump\n");
+	} else {
+		extern void readBios(u8* dest, u32 src, u32 size);
+		readBios((u8*)card_hash, 0x30, 0x1048);
+		dbg_printf("DS blowfish key loaded straight from the BIOS\n");
+	}
 	arg2[0] = *(u32 *)&cardheader_gamecode;
 	arg2[1] = (*(u32 *)&cardheader_gamecode) >> 1;
 	arg2[2] = (*(u32 *)&cardheader_gamecode) << 1;
@@ -390,6 +398,5 @@ bool decrypt_arm9(const tNDSHeader* ndsHeader)
 		size -= 8;
 	}
 
-	toncset(encr_data, 0, 0x1048);
 	return true;
 }

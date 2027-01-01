@@ -32,6 +32,11 @@ void arm9_pleaseWaitText(void) {
 	dmaCopy((u16*)(IMAGES_LOCATION+0x18200), BG_GFX_SUB, 0xC000);
 }
 
+void arm9_dsiWifiText(void) {
+	dmaCopy((u16*)DSIWIFI_SCREEN_LOCATION, BG_PALETTE_SUB, 256*2);
+	dmaCopy((u16*)(DSIWIFI_SCREEN_LOCATION+0x200), BG_GFX_SUB, 0xC000);
+}
+
 void arm9_errorText(void) {
 	dmaCopy((u16*)(IMAGES_LOCATION+0x18000), BG_PALETTE_SUB, 256*2);
 	dmaCopy((u16*)(IMAGES_LOCATION+0x24200), BG_GFX_SUB, 0xC000);

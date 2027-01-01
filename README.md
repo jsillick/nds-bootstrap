@@ -83,6 +83,7 @@ The last known AI-free version is [v2.17.0: 10th Anniversary Release](https://gi
    - Pokémon Wii connection patch from Pico Loader
    - SD -> flashcard R/W patch for DSiWare
    - Frame/Refresh rate adjustment code from [FastVideoDSPlayer](https://github.com/Gericom/FastVideoDSPlayer)
+- [Mikelan98](https://github.com/mikelan98) & AdAstra: WPA 1/2 support for standard/non-DSi-Enhanced DS games
 - [ApacheThunder](https://github.com/ApacheThunder): Some early fixes/improvements
 - [damianoamatruda](https://github.com/damianoamatruda)
 - arraystock
@@ -90,6 +91,7 @@ The last known AI-free version is [v2.17.0: 10th Anniversary Release](https://gi
 ## Other
 - [devkitPro](https://devkitpro.org): devkitARM and libnds
 - [Arisotura](https://github.com/Arisotura): BIOS reader from [dsibiosdumper](https://github.com/Arisotura/dsibiosdumper) used in the in-game menu
+- CaitSith2: BIOS reader from [dsbf_dump](https://github.com/DS-Homebrew/dsbf_dump) used for reading DS blowfish key
 - _catcatcat
 - [Mow](https://github.com/taxicat1): Proper fix for *Puppy Palace* crash on boot
 - retrogamefan, Rudolph, and [Mow](https://github.com/taxicat1): Included AP-patches

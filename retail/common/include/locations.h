@@ -32,6 +32,17 @@
 #define IPS_LOCATION       0x02337000
 #define IMAGES_LOCATION    0x02338000 // Also IPS location for B4DS mode
 
+// WPA-WPA2 for DSi mode
+#define DSIWIFI_HEADER_LOCATION                   0x02600000 // DSi Wi-Fi Status, to be compatible with ARM9 check subroutine already made
+#define DSIWIFI_HEADER_SIZE                       0x20
+#define DSIWIFI_BINARY_SIZE                       0x25DB0
+#define DSIWIFI_OFFSET_TABLE_SIZE                 0x1CC
+#define DSIWIFI_MAIN_LOCATION                     (DSIWIFI_HEADER_LOCATION + DSIWIFI_HEADER_SIZE) // DSi Wi-Fi code itself
+#define DSIWIFI_PATCH_LOCATION                    0x0263F800 // <crc16>.ini patch table
+#define DSIWIFI_OLD_OFFSETS_LOCATION              0x0263FA00 // <crc16>.off offset table used for determining which offsets to change
+#define DSIWIFI_NEW_OFFSETS_LOCATION              0x0263FC00 // <crc16>.off offset table used for adding in new offsets in place of the old ones
+#define DSIWIFI_SCREEN_LOCATION                   0x02650000
+
 // In-game menu sizes
 #define INGAME_MENU_SIZE                          0x9C00
 #define INGAME_MENU_BUFFER_SIZE                   0xA000
@@ -71,14 +82,11 @@
 #define CARDENGINEI_ARM9_CLUT_SIZE                0x1000
 #define CARDENGINEI_ARM9_DLDI_SIZE                CARDENGINEI_ARM9_SIZE
 #define CARDENGINEI_ARM9_DSIWARE_SIZE             0xC00
-#define CARDENGINEI_ARM9_DSIWARE3_SIZE            CARDENGINEI_ARM9_DSIWARE_SIZE
 #define CARDENGINEI_ARM9_GSDD_SIZE                CARDENGINEI_ARM9_SIZE
 #define CARDENGINEI_ARM9_GSDD_DLDI_SIZE           CARDENGINEI_ARM9_SIZE
 #define CARDENGINEI_ARM9_IGM_SIZE                 INGAME_MENU_SIZE
 #define CARDENGINEI_ARM9_TWLSDK_SIZE              0x7400
 #define CARDENGINEI_ARM9_TWLSDK_DLDI_SIZE         0x3800
-#define CARDENGINEI_ARM9_TWLSDK3_SIZE             CARDENGINEI_ARM9_TWLSDK_SIZE
-#define CARDENGINEI_ARM9_TWLSDK3_DLDI_SIZE        CARDENGINEI_ARM9_TWLSDK_DLDI_SIZE
 #define CARDENGINEI_ARM9_TWLSDK_COPY_SIZE         0x3800
 #define CARDENGINEI_ARM7_BUFFER_CLEAR_SIZE        0x13400
 #define CARDENGINEI_ARM9_BUFFER_CLEAR_SIZE        0x10000
@@ -137,8 +145,8 @@
 #define CHEAT_ENGINE_LOCATION_ALT                  0x0301C000
 #define CHEAT_ENGINE_TWLSDK_LOCATION               0x02F7BC00
 #define CHEAT_ENGINE_TWLSDK_LOCATION_3DS           0x0DFFBC00
-#define CHEAT_ENGINE_DSIWARE_LOCATION              0x02FD9400
-#define CHEAT_ENGINE_DSIWARE_LOCATION3             0x02F80C00
+#define CHEAT_ENGINE_DSIWARE_LOCATION              0x02FDBC00
+#define CHEAT_ENGINE_DSIWARE_LOCATION3             0x02FF7C00
 #define CARDENGINEI_ARM7_LOCATION                  0x037E0400
 #define CARDENGINEI_ARM7_LOCATION_DLDI             0x037F0000
 #define CARDENGINEI_ARM7_LOCATION_ALT              0x03020400
@@ -150,10 +158,8 @@
 #define CARDENGINEI_ARM9_LOCATION                  0x027FC000
 #define CARDENGINEI_ARM9_LOCATION_DLDI_DRIVER      CACHE_ADDRESS_TABLE_LOCATION
 #define CARDENGINEI_ARM9_LOCATION2_DLDI_DRIVER     CACHE_ADDRESS_TABLE_LOCATION2
-#define CARDENGINEI_ARM9_TWLSDK_LOCATION           0x02FD8800 // Used for DSi-Enhanced games in DSi mode
-#define CARDENGINEI_ARM9_TWLSDK_LOCATION3          0x02F80000 // Used for DSi-Exclusive games
+#define CARDENGINEI_ARM9_TWLSDK_LOCATION           0x02F80000
 #define CARDENGINEI_ARM9_DSIWARE_LOCATION          CARDENGINEI_ARM9_TWLSDK_LOCATION
-#define CARDENGINEI_ARM9_DSIWARE_LOCATION3         CARDENGINEI_ARM9_TWLSDK_LOCATION3
 #define CARDENGINEI_ARM9_CLUT_LOCATION             0x03732800
 
 #define CARDENGINE_SHARED_ADDRESS_SDK1 0x027FFA0C
@@ -177,22 +183,20 @@
 #define DSI_HEADER         0x027FE000
 #define DSI_HEADER_SDK5    0x02FFE000 // __DSiHeader
 
-#define ROM_LOCATION               0x0C3EC000
-#define ROM_LOCATION_ALT           0x0C400000
+#define ROM_LOCATION               0x0C400000
 #define ROM_LOCATION_DSIMODE       0x0C800000
 #define ROM_LOCATION_TWLSDK        0x0D000000
 
 #define CACHE_ADRESS_START                     ROM_LOCATION
-#define CACHE_ADRESS_START_ALT                 ROM_LOCATION_ALT
 #define CACHE_ADRESS_START_DSIMODE             ROM_LOCATION_DSIMODE
 #define retail_CACHE_ADRESS_START_SMALL        0x0CFDC000
 #define retail_CACHE_ADRESS_START_TWLSDK_SMALL 0x02F60000
 #define retail_CACHE_ADRESS_START_TWLSDK       0x02F00000
 #define retail_CACHE_ADRESS_START_TWLSDK_LARGE 0x02D00000
 
-#define retail_CACHE_ADRESS_SIZE              0xBE0000
+#define retail_CACHE_ADRESS_SIZE              0xBD0000
 #define retail_CACHE_ADRESS_SIZE_DSIMODE      0x7FF000
-#define retail_CACHE_ADRESS_SIZE_BROWSER      0x3E0000
+#define retail_CACHE_ADRESS_SIZE_BROWSER      0x3D0000
 
 #define CHEAT_ENGINE_TWLSDK_RESERVED_SIZE           0x4400
 #define retail_CACHE_ADRESS_SIZE_TWLSDK_SMALL       0x20000
@@ -205,7 +209,7 @@
 #define dev_CACHE_ADRESS_START_TWLSDK       0x0D000000
 #define dev_CACHE_ADRESS_START_TWLSDK_SMALL 0x0DFE0000
 
-#define dev_CACHE_ADRESS_SIZE                 0x1B60000 // Ends before the Wi-Fi core (see ds_wifi_host.h)
+#define dev_CACHE_ADRESS_SIZE                 0x1B50000 // Ends before the Wi-Fi core (see ds_wifi_host.h)
 #define DS_WIFI_LOCATION                      0x0DFCC000 // 3DS, DS mode. Up to the end of the RAM
 #define DS_WIFI_SIZE                          0x34000
 #define DS_WIFI_MODULES_SIZE                  0x40000    // The slots of the option files below the core (ds_wifi_module.h)

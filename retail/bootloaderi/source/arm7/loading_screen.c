@@ -32,6 +32,16 @@ void pleaseWaitOutput(void) {
 	while (arm9_stateFlag != ARM9_READY);
 }
 
+void dsiWifiOutput(void) {
+	// Wait until the ARM9 is ready
+	while (arm9_stateFlag != ARM9_READY);
+
+	arm9_stateFlag = ARM9_DISPDSIWIFI;
+
+	// Wait until the ARM9 is ready
+	while (arm9_stateFlag != ARM9_READY);
+}
+
 void errorOutput(void) {
 	// Wait until the ARM9 is ready
 	while (arm9_stateFlag != ARM9_READY);

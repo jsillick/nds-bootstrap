@@ -334,6 +334,16 @@ void arm9_main(void) {
 			}
 			arm9_stateFlag = ARM9_READY;
 		}
+		if (arm9_stateFlag == ARM9_DISPDSIWIFI) { // Display DSi Wi-Fi screen
+			if (bottomScreenFadedIn) {
+				fadeOut(BIT(1));
+			}
+			arm9_dsiWifiText();
+			fadeIn(BIT(1));
+			bottomScreenFadedIn = true;
+			waitFrames(60*2);
+			arm9_stateFlag = ARM9_READY;
+		}
 		if (arm9_stateFlag == ARM9_DISPERR) { // Display nds-bootstrap: An error has occurred
 			if (esrbOnlineNoticeDisplayed) {
 				fadeOut(BIT(1));

@@ -14,6 +14,7 @@
 */
 #include <nds/ndstypes.h>
 #include <nds/memory.h> // tNDSHeader
+#include <nds/system.h> // REG_SCFG_ROM
 #include "nds_header.h"
 #include "module_params.h"
 #include "unpatched_funcs.h"
@@ -32,7 +33,7 @@
 
 extern bool dsiModeConfirmed;
 
-static unsigned char* encr_data = (unsigned char*)BLOWFISH_LOCATION;
+static u32* encr_data = (u32*)BLOWFISH_LOCATION;
 
 /*static void decompressLZ77Backwards(u8* addr, u32 size) {
 	u32 len = *(u32*)(addr + size - 4) + size;
@@ -369,7 +370,18 @@ void init2(u32 *magic, u32 a[3])
 
 void init1(u32 cardheader_gamecode)
 {
-	tonccpy(card_hash, encr_data, 4*(1024 + 18));
+	if (encr_data[0]) {
+		tonccpy(card_hash, encr_data, 4*(1024 + 18));
+		toncset(encr_data, 0, 0x1048);
+		dbg_printf("DS blowfish key loaded from a BIOS dump\n");
+	} else {
+		REG_SCFG_ROM |= BIT(9); // Switch to DS BIOS on ARM7 to obtain the DS blowfish key
+		if (REG_SCFG_ROM & BIT(9)) {
+			extern void readBios(u8* dest, u32 src, u32 size);
+			readBios((u8*)card_hash, 0x30, 0x1048);
+			dbg_printf("DS blowfish key loaded straight from the BIOS\n");
+		}
+	}
 	arg2[0] = *(u32 *)&cardheader_gamecode;
 	arg2[1] = (*(u32 *)&cardheader_gamecode) >> 1;
 	arg2[2] = (*(u32 *)&cardheader_gamecode) << 1;
@@ -417,13 +429,10 @@ bool decrypt_arm9ntr(const tDSiHeader* dsiHeader)
 		size -= 8;
 	}
 
-	toncset(encr_data, 0, 0x1048);
 	return true;
 }
 
 bool decrypt_arm9(const tDSiHeader* dsiHeader)
 {
-	bool result = decrypt_arm9ntr(dsiHeader);
-
-	return result;
+	return decrypt_arm9ntr(dsiHeader);
 }

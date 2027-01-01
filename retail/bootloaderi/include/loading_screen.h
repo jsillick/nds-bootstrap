@@ -6,6 +6,7 @@
 void clearScreen(void);
 void esrbOutput(void);
 void pleaseWaitOutput(void);
+void dsiWifiOutput(void);
 void errorOutput(void);
 
 #endif // LOADING_SCREEN_H
