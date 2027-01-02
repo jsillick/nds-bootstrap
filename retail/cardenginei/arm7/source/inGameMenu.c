@@ -57,6 +57,10 @@ void biosRead(void* dst, const void* src, u32 len)
 
 volatile int timeTillStatusRefresh = 7;
 
+// Shown in the menu next to the state of remote input, to find out where this stops if the menu freezes.
+#define POSITION(n) sharedAddr[5] = (sharedAddr[5] & 0xFF00FFFF) | (n) << 16
+static u32 menuFrames = 0;
+
 void inGameMenu(void) {
 	// returnToMenu = false;
 	sharedAddr[4] = 0x554E454D; // 'MENU'
@@ -82,8 +86,9 @@ void inGameMenu(void) {
 	if (sharedAddr[4] == 0x554E454D) {
 		bool exitMenu = false;
 		while (!exitMenu) {
-			sharedAddr[5] = ~REG_KEYINPUT & 0x3FF;
-			sharedAddr[5] |= ((~REG_EXTKEYINPUT & 0x3) << 10) | ((~REG_EXTKEYINPUT & 0xC0) << 6);
+			u32 keys = ~REG_KEYINPUT & 0x3FF;
+			keys |= ((~REG_EXTKEYINPUT & 0x3) << 10) | ((~REG_EXTKEYINPUT & 0xC0) << 6);
+			sharedAddr[5] = keys | (menuFrames++) << 24;
 			if ((REG_EXTKEYINPUT & BIT(7)) && (valueBits & sleepMode) && (consoleModel < 2)) {
 				// Save current power state.
 				int power = readPowerManagement(PM_CONTROL_REG);
@@ -105,17 +110,21 @@ void inGameMenu(void) {
 			if (timeTillStatusRefresh >= 8) {
 				timeTillStatusRefresh = 0;
 
+				POSITION(1);
 				u8 brightness = i2cReadRegister(I2C_PM, 0x41);
+				POSITION(2);
 				u32 pmControl = readPowerManagement(PM_CONTROL_REG);
 				if(brightness && !(pmControl & 0xC)) { // Turn on backlights if SELECT+volume used
 					pmControl |= 0xC;
 					writePowerManagement(PM_CONTROL_REG, pmControl);
 				}
 
+				POSITION(3);
 				sharedAddr[6] = i2cReadRegister(I2C_PM, I2CREGPM_BATTERY); // Battery
 				sharedAddr[6] |= (brightness + ((pmControl & 0xC) != 0)) << 8; // Brightness
 				sharedAddr[6] |= i2cReadRegister(I2C_PM, I2CREGPM_VOL) << 16; // Volume
 
+				POSITION(4);
 				RTCtime dstime;
 				rtcGetTimeAndDate((uint8 *)&dstime);
 				sharedAddr[7] = dstime.hours | remoteMenu.status[0]; // See DsrMenu in ds_remote.h
@@ -123,10 +132,13 @@ void inGameMenu(void) {
 				sharedAddr[7] += 0x10000000; // Set time receive flag
 			}
 
+			POSITION(5);
 			while (REG_VCOUNT != 191) swiDelay(100);
 			while (REG_VCOUNT == 191) swiDelay(100);
+			POSITION(6);
 
-			switch (sharedAddr[4]) {
+			const u32 command = sharedAddr[4];
+			switch (command) {
 				/* case 0x54495845: // EXIT
 					exitMenu = true;
 					break; */
@@ -228,7 +240,7 @@ void inGameMenu(void) {
 			if (sharedAddr[4] == 0x54495845) { // EXIT
 				// returnToMenu = (sharedAddr[1]);
 				exitMenu = true;
-			} else if (!exitMenu) {
+			} else if (!exitMenu && command != 0x554E454D) { // Or the next command of the ARM9 could get lost
 				sharedAddr[4] = 0x554E454D; // MENU
 			}
 		}

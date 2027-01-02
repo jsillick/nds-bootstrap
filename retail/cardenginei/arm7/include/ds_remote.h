@@ -76,7 +76,7 @@ typedef struct
 	// The first failure of all tries with the SDIO commands before it. No data, so it can't contain any keys.
 	volatile uint32_t firstError;
 	volatile uint32_t firstStep;     // step<<8 | bootStep.
-	volatile uint32_t ram[8];        // Parts of the chip's RAM after turning it on and before the start. See ar6k_boot.c.
+	volatile uint32_t ram[8];        // Not used anymore. It's still here so the layout stays the same.
 	volatile uint32_t stubResult;
 	volatile uint32_t numTries;
 	volatile DsrTry tries[DSR_MAX_TRIES]; // The last one stays at the end if there are more.
@@ -107,7 +107,7 @@ typedef struct
 	// buttons like DsrShared.pressed. NULL: No remote input.
 	uint32_t (*frame)(uint32_t first);
 	// Added to the time for the status line. Bits 8-23: Half of the IP address each, bits 24-27 of the second one:
-	// 0: nothing, 1: connecting, 2: connected, 3: gave up.
+	// 0: nothing, 1: connecting, 2: connected, 3: gave up. With 1 and 3 the address is the state for debugging instead.
 	uint32_t status[2];
 } DsrMenu;
 
