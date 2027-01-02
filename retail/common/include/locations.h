@@ -222,7 +222,7 @@
 #define DS_WIFI_LOCATION_DSI                  0x0CF98000 // DSi, DS mode. In the ROM cache, which skips it (romLocationAdjust())
 #define DS_WIFI_AREA_DSI                      (DS_WIFI_LOCATION_DSI - DS_WIFI_MODULES_SIZE)
 #define DS_WIFI_SKIP_DSI                      0x78000    // The slots and DS_WIFI_SIZE, but keeps 32 KB cache blocks aligned
-#define REMOTE_INPUT_LOCATION                 DS_WIFI_LOCATION // 3DS, DS games in DSi mode with DSI_WIFI (remote_input.c)
+#define REMOTE_INPUT_LOCATION                 DS_WIFI_LOCATION // 3DS, DS games in DSi mode with DSI_WIFI and Pokémon Gen 5 (remote_input.c)
 #define REMOTE_INPUT_SIZE                     DS_WIFI_SIZE
 #define REMOTE_INPUT_RESERVED                 0x0DFC8000 // The same, but keeps 32 KB cache blocks aligned. The ROM cache ends here
 #define DS_WIFI_BUFFERED_LOCATION             0x026C4000 // The loader puts the core (DSi), the option files and the options

@@ -885,8 +885,8 @@ static void setWantedAddress(void) {
 	}
 }
 
-// Remote input next to the DSi WiFi binary of a DS game in DSi mode, only on the 3DS. The bootloader checks it and moves it
-// into place (bootloaderi/source/arm7/remote_input.c).
+// Remote input next to the DSi WiFi binary of a DS game in DSi mode, or in Pokémon Gen 5, only on the 3DS. The bootloader
+// checks it and moves it into place (bootloaderi/source/arm7/remote_input.c).
 static void loadRemoteInput(void) {
 	FILE* file = fopen("sd:/_nds/pokemon-input-redirection.bin", "rb");
 	if (!file) {
@@ -1780,6 +1780,11 @@ int loadFromSD(configuration* conf, const char *bootstrapPath) {
 				}
 				fclose(dswFile);
 			}
+		}
+
+		if (conf->consoleModel >= 2 && (wifiOptions & DSW_OPT_REMOTE_INPUT) && unitCode > 0 && conf->dsiMode && !conf->isDSiWare
+		 && (strncmp(romTid, "IRB", 3) == 0 || strncmp(romTid, "IRA", 3) == 0 || strncmp(romTid, "IRE", 3) == 0 || strncmp(romTid, "IRD", 3) == 0)) {
+			loadRemoteInput(); // Pokémon Gen 5 has its own driver for the Wi-Fi chip, which remote input shares
 		}
 
 		if (!conf->isDSiWare || (conf->valueBits4 & BIT(0))) {

@@ -275,7 +275,7 @@ Written by Darkain.
 Modified by Chishm:
  * Added STMIA clear mem loop
 --------------------------------------------------------------------------*/
-static bool hasRemoteInput = false; // For DS games in DSi mode (remote_input.c).
+bool hasRemoteInput = false; // For DS games in DSi mode and Pokémon Gen 5 (remote_input.c).
 static bool hasDsWifi = false; // The Wi-Fi core for DS games is in place (ds_wifi.c).
 
 static void resetMemory_ARM7(void) {

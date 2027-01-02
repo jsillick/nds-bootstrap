@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Remote input for DS games in DSi mode with the DSi WiFi binaries (DSI_WIFI), only on the 3DS. The loader has put
-// sd:/_nds/pokemon-input-redirection.bin ("core_official" of https://github.com/jsillick/pokemon-input-redirection) at
-// DS_WIFI_BUFFERED_LOCATION if a binary was found for the game and remote input is on. It changes the binary so that both
-// use the same connection, and does everything else itself. We only put it in front of 2 functions of the card engine.
+// Remote input for DS games in DSi mode, only on the 3DS: with the DSi WiFi binaries (DSI_WIFI), or Pokémon Gen 5, which has
+// its own driver for the Wi-Fi chip. The loader has put sd:/_nds/pokemon-input-redirection.bin
+// (https://github.com/jsillick/pokemon-input-redirection) at DS_WIFI_BUFFERED_LOCATION if the game is supported and remote
+// input is on. It changes the binary or driver so that both use the same connection, and does everything else itself. We
+// only put it in front of 2 functions of the card engine.
 #include <string.h>
 #include <nds/ndstypes.h>
 #include <nds/memory.h>
@@ -68,7 +69,7 @@ void startRemoteInput(cardengineArm7* ce7, const tNDSHeader* ndsHeader, const bo
 	};
 	core->hostInit(&config);
 	if (config.newVblank == NULL) { // It doesn't know the binary.
-		dbg_printf("Remote input: Unknown DSi WiFi binary\n");
+		dbg_printf("Remote input: Unknown DSi WiFi binary or game\n");
 		return;
 	}
 

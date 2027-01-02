@@ -342,6 +342,10 @@ int hookNdsRetailArm9(
 			} else {
 				ce9->cacheAddress = dev_CACHE_ADRESS_START_TWLSDK;
 				size = (cheatsEnabled ? dev_CACHE_ADRESS_SIZE_TWLSDK_CHEAT : dev_CACHE_ADRESS_SIZE_TWLSDK);
+				extern bool hasRemoteInput;
+				if (hasRemoteInput) {
+					size = REMOTE_INPUT_RESERVED - dev_CACHE_ADRESS_START_TWLSDK; // It's behind the cache, before the cheats
+				}
 			}
 			ce9->romLocation = ce9->cacheAddress;
 			ce9->cacheSlots = size/cacheBlockSize;
