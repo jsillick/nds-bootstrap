@@ -219,8 +219,6 @@ static void printBattery(void) {
 
 #ifndef B4DS
 // Remote input. The ARM7 sets the status to 0 without it. Call this after printTime().
-static bool remoteShown = false;
-
 static void printRemote(void) {
 	const u32 high = sharedAddr[8];
 	const u32 ip = (sharedAddr[7] >> 8 & 0xFFFF) | (high >> 8 & 0xFFFF) << 16;
@@ -229,10 +227,8 @@ static void printRemote(void) {
 	if (status == 0) return;
 
 	print(1, y, (const unsigned char *)"Remote:", FONT_LIGHT_GRAY, false);
-	remoteShown = true;
 	if (status != 2) {
 		print(9, y, (const unsigned char *)(status == 1 ? "connecting" : "not connected"), FONT_LIGHT_GRAY, false);
-		printHex(9, y + 1, ip, 4, FONT_LIGHT_BLUE, false); // officialSummary() of remote input
 		return;
 	}
 	int x = 9;
@@ -246,16 +242,6 @@ static void printRemote(void) {
 }
 #endif
 
-// For finding out which CPU stops if the menu freezes. Left: frames and position of the ARM7, right: frames of the ARM9.
-static void printAlive(void) {
-	#ifndef B4DS
-	static u8 frames = 0;
-	if (!remoteShown) return;
-	printHex(23, 0x18 - 5, KEYS >> 16, 2, FONT_LIGHT_BLUE, false);
-	printHex(28, 0x18 - 5, frames++, 1, FONT_LIGHT_BLUE, false);
-	#endif
-}
-
 static void waitKeys(u16 keys) {
 	// Prevent key repeat for 10 frames
 	for(int i = 0; i < 10 && (KEYS & keys); i++) {
@@ -268,16 +254,12 @@ static void waitKeys(u16 keys) {
 	u32 minutes = sharedAddr[8]; // And the status of remote input
 
 	do {
-		printAlive();
 		while (REG_VCOUNT != 191) mySwiDelay(100);
 		while (REG_VCOUNT == 191) mySwiDelay(100);
 	} while(!(KEYS & keys) && sharedAddr[6] == status && (u8)sharedAddr[7] == hours && sharedAddr[8] == minutes);
 }
 
 void clearScreen(bool main) {
-	#ifndef B4DS
-	if (!main) remoteShown = false;
-	#endif
 	toncset16(main ? BG_MAP_RAM(15) : BG_MAP_RAM_SUB(15), 0, 0x300);
 }
 

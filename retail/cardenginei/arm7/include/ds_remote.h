@@ -107,7 +107,7 @@ typedef struct
 	// buttons like DsrShared.pressed. NULL: No remote input.
 	uint32_t (*frame)(uint32_t first);
 	// Added to the time for the status line. Bits 8-23: Half of the IP address each, bits 24-27 of the second one:
-	// 0: nothing, 1: connecting, 2: connected, 3: gave up. With 1 and 3 the address is the state for debugging instead.
+	// 0: nothing, 1: connecting, 2: connected, 3: gave up.
 	uint32_t status[2];
 } DsrMenu;
 

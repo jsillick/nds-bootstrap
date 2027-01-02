@@ -857,6 +857,34 @@ static void readWifiOffsetPatchData(const configuration* conf, u16 crc16)
 	patchData[count] = 0;
 }
 
+// The address that games ask the router for, in sd:/_nds/wifi_address.txt, for example 192.168.1.206. The 3DS system remembers
+// one and always asks for it. We can't read that, so the address would change between games and the system without this.
+// NetWantedIp in core/include/wifi/net.h of pokemon-input-redirection is 12 characters and the address.
+static void setWantedAddress(void) {
+	static const char magic[] = "DSRWANTEDIP4";
+	FILE* file = fopen("sd:/_nds/wifi_address.txt", "rb");
+	if (!file) {
+		return;
+	}
+	char text[32] = {0};
+	fread(text, 1, sizeof(text) - 1, file);
+	fclose(file);
+
+	unsigned int ip[4];
+	if (sscanf(text, "%3u.%3u.%3u.%3u", &ip[0], &ip[1], &ip[2], &ip[3]) != 4) {
+		return;
+	}
+	u8* data = (u8*)DS_WIFI_BUFFERED_LOCATION;
+	for (u32 i = 0; i + 16 <= DS_WIFI_BUFFERED_CORE_SIZE; i += 4) {
+		if (memcmp(data + i, magic, 12) != 0) continue;
+		for (int j = 0; j < 4; j++) {
+			if (ip[j] > 255) return;
+		}
+		for (int j = 0; j < 4; j++) data[i + 12 + j] = ip[j];
+		return;
+	}
+}
+
 // Remote input next to the DSi WiFi binary of a DS game in DSi mode, only on the 3DS. The bootloader checks it and moves it
 // into place (bootloaderi/source/arm7/remote_input.c).
 static void loadRemoteInput(void) {
@@ -869,6 +897,7 @@ static void loadRemoteInput(void) {
 		toncset((u8*)DS_WIFI_BUFFERED_LOCATION, 0, DS_WIFI_BUFFERED_CORE_SIZE);
 	}
 	fclose(file);
+	setWantedAddress();
 }
 
 int loadFromSD(configuration* conf, const char *bootstrapPath) {
